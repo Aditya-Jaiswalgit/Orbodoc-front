@@ -1,0 +1,11 @@
+export interface Patient { id: string; full_name: string; email: string; phone?: string | null; address?: string | null; is_active?: boolean; date_of_birth?: string | null; blood_group?: string | null; emergency_contact?: string | null; total_visits?: string | number | null; last_visit?: string | null; patientCode?: string; }
+export interface Doctor { id: string; full_name: string; department?: string | null; specialization?: string | null; }
+export interface Appointment { id: string; clinic_id?: string | number; clinic_name?: string; prescription_id?: string | number | null; appointment_date: string; appointment_time: string; consultation_mode?: string | null; video_room_id?: string | null; call_started_at?: string | null; status?: string; patient_name?: string; doctor_name?: string; reason?: string; notes?: string; patient_id?: string; doctor_id?: string; patient_phone?: string; patient_code?: string; specialization?: string; doctor_type?: string | null; duration_minutes?: number; }
+export interface MedicineItem { medicine_id: string; medicine_name: string; dosage: string; frequency: string; duration: string; quantity: number; instruction?: string; }
+export interface MedicineOption { id: string; name: string; form?: string; }
+export interface LabTestDraft { id?: string; test_name: string; test_type: string; }
+export interface Prescription { id?: string | number; clinic_id: number; appointment_id: string; patient_id: string; doctor_id: string; symptoms: string; diagnosis: string; advice: string; follow_up_days: number | null; items: MedicineItem[]; tests?: Array<{ id?: string; test_name: string; test_type: string; urgency: string; price: number; }>; }
+export interface BillItem { service_name: string; service_code: string; quantity: number; unit_price: number; discount_pct: number; tax_pct: number; total_price: number; }
+export interface TreatmentBill { clinic_id: number; patient_id: string; appointment_id: string; accountant_id: number | string; subtotal: number; discount_amount: number; tax_amount: number; total_amount: number; paid_amount: number; payment_method: string; status: string; description: string; items: BillItem[]; }
+export interface ApiResponse<T> { success: boolean; message?: string; data: T; }
+export interface PaginationInfo { total: number; page: number; limit: number; }

@@ -1,0 +1,1 @@
+export { doctorPrescriptionService } from "./prescriptionService";
