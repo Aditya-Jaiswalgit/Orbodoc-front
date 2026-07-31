@@ -62,8 +62,41 @@ export async function fetchProfileData(token: string) {
   }
 
   const user = result.data.user;
+  let resolvedState = user.state;
+  let resolvedCity = user.city;
+
+  const hasNumericState = /^\d+$/.test(String(user.state || "").trim());
+  const hasNumericCity = /^\d+$/.test(String(user.city || "").trim());
+
+  if (hasNumericState || hasNumericCity) {
+    try {
+      const states = await fetchLocationStates();
+      const matchedState = states.find(
+        (state) =>
+          String(state.id) === String(user.state || "").trim() ||
+          state.state_name.toLowerCase() === String(user.state || "").trim().toLowerCase(),
+      );
+
+      if (matchedState) {
+        resolvedState = matchedState.state_name;
+
+        if (hasNumericCity) {
+          const cities = await fetchLocationCities(String(matchedState.id));
+          const matchedCity = cities.find(
+            (city) => String(city.id) === String(user.city || "").trim(),
+          );
+          if (matchedCity) resolvedCity = matchedCity.city_name;
+        }
+      }
+    } catch (locationError) {
+      console.warn("Unable to resolve profile location names:", locationError);
+    }
+  }
+
   return {
     ...user,
+    state: resolvedState,
+    city: resolvedCity,
     consultation_fee: user.consultation_fee || 0,
     experience_years: user.experience_years ?? null,
     registration_number: user.registration_number ?? null,
@@ -144,7 +177,12 @@ export async function fetchLocationCities(stateId: string | number) {
 
 export function buildProfileUpdatePayload(
   formData: ProfileFormData,
-  options: { isDoctorRole: boolean; isProfessionalRole: boolean; isPatientRole: boolean },
+  options: {
+    isDoctorRole: boolean;
+    isIndependentDoctor: boolean;
+    isProfessionalRole: boolean;
+    isPatientRole: boolean;
+  },
 ) {
   if (!formData.full_name.trim()) {
     throw new Error("Full name is required.");
@@ -153,7 +191,7 @@ export function buildProfileUpdatePayload(
   if (!isTenDigitPhone(formData.phone)) {
     throw new Error(TEN_DIGIT_PHONE_MESSAGE);
   }
-  if (!isOptionalTenDigitPhone(formData.emergency_contact)) {
+  if (options.isPatientRole && !isOptionalTenDigitPhone(formData.emergency_contact)) {
     throw new Error(TEN_DIGIT_PHONE_MESSAGE);
   }
 
@@ -173,7 +211,7 @@ export function buildProfileUpdatePayload(
     throw new Error("Consultation fee cannot be negative.");
   }
 
-  if (formData.available_days.trim()) {
+  if (options.isProfessionalRole && formData.available_days.trim()) {
     const validDays = new Set(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     const days = formData.available_days.split(",").map((day) => day.trim());
     if (days.some((day) => !validDays.has(day))) {
@@ -184,11 +222,6 @@ export function buildProfileUpdatePayload(
   const updatePayload: Record<string, unknown> = {
     full_name: formData.full_name,
     phone: formData.phone,
-    country: formData.country || null,
-    state: formData.state || null,
-    city: formData.city || null,
-    available_from: formData.available_from || null,
-    available_to: formData.available_to || null,
     address: formData.address,
     profile_photo_url: formData.profile_photo_url || null,
   };
@@ -226,13 +259,28 @@ export function buildProfileUpdatePayload(
     });
   }
 
+  if (options.isIndependentDoctor) {
+    Object.assign(updatePayload, {
+      country: formData.country || null,
+      state: formData.state || null,
+      city: formData.city || null,
+      available_from: formData.available_from || null,
+      available_to: formData.available_to || null,
+    });
+  }
+
   return updatePayload;
 }
 
 export async function saveProfileData(
   token: string,
   formData: ProfileFormData,
-  options: { isDoctorRole: boolean; isProfessionalRole: boolean; isPatientRole: boolean },
+  options: {
+    isDoctorRole: boolean;
+    isIndependentDoctor: boolean;
+    isProfessionalRole: boolean;
+    isPatientRole: boolean;
+  },
 ) {
   const updatePayload = buildProfileUpdatePayload(formData, options);
   const response = await fetch(`${API_ROOT}/auth/profile`, {

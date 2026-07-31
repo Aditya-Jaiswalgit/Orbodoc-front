@@ -81,16 +81,17 @@ export function MedicineTableCard({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="break-words font-semibold text-foreground">
+                      {visibleColumns.medicine && <p className="break-words font-semibold text-foreground">
                         {medicine.name}
-                      </p>
-                      <p className="mt-1 break-words text-xs text-muted-foreground">
-                        {[medicine.generic_name, medicine.category]
+                      </p>}
+                      {visibleColumns.id && <p className="mt-1 text-xs text-muted-foreground">ID: {medicine.id}</p>}
+                      {(visibleColumns.generic || visibleColumns.category) && <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {[visibleColumns.generic ? medicine.generic_name : null, visibleColumns.category ? medicine.category : null]
                           .filter(Boolean)
                           .join(" • ") || "Medicine details"}
-                      </p>
+                      </p>}
                     </div>
-                    <DropdownMenu>
+                    {visibleColumns.actions && <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           type="button"
@@ -120,27 +121,27 @@ export function MedicineTableCard({
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu>}
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-3 min-[480px]:grid-cols-4">
-                    <div className="rounded-md bg-muted/45 p-3">
+                    {visibleColumns.unit_price && <div className="rounded-md bg-muted/45 p-3">
                       <p className="text-[11px] uppercase text-muted-foreground">Price</p>
                       <p className="mt-1 break-words text-sm font-semibold">
                         Rs {Number(medicine.unit_price).toFixed(2)}
                       </p>
-                    </div>
-                    <div className="rounded-md bg-muted/45 p-3">
+                    </div>}
+                    {visibleColumns.stock_qty && <div className="rounded-md bg-muted/45 p-3">
                       <p className="text-[11px] uppercase text-muted-foreground">Stock</p>
                       <p className="mt-1 text-sm font-semibold">{medicine.stock_quantity}</p>
-                    </div>
-                    <div className="rounded-md bg-muted/45 p-3">
+                    </div>}
+                    {visibleColumns.expiry && <div className="rounded-md bg-muted/45 p-3">
                       <p className="text-[11px] uppercase text-muted-foreground">Expiry</p>
                       <p className="mt-1 break-words text-sm font-semibold">
                         {formatMedicineExpiryDate(medicine.expiry_date)}
                       </p>
-                    </div>
-                    <div className="rounded-md bg-muted/45 p-3">
+                    </div>}
+                    {visibleColumns.status && <div className="rounded-md bg-muted/45 p-3">
                       <p className="text-[11px] uppercase text-muted-foreground">Status</p>
                       <Badge
                         className={cn(
@@ -150,7 +151,12 @@ export function MedicineTableCard({
                       >
                         {medicine.status || "In Stock"}
                       </Badge>
-                    </div>
+                    </div>}
+                    {visibleColumns.manufacturer && <div className="rounded-md bg-muted/45 p-3"><p className="text-[11px] uppercase text-muted-foreground">Manufacturer</p><p className="mt-1 break-words text-sm font-semibold">{medicine.manufacturer || "-"}</p></div>}
+                    {visibleColumns.form && <div className="rounded-md bg-muted/45 p-3"><p className="text-[11px] uppercase text-muted-foreground">Form</p><p className="mt-1 text-sm font-semibold">{medicine.form || "-"}</p></div>}
+                    {visibleColumns.reorder_level && <div className="rounded-md bg-muted/45 p-3"><p className="text-[11px] uppercase text-muted-foreground">Reorder Level</p><p className="mt-1 text-sm font-semibold">{medicine.reorder_level}</p></div>}
+                    {visibleColumns.batch && <div className="rounded-md bg-muted/45 p-3"><p className="text-[11px] uppercase text-muted-foreground">Batch</p><p className="mt-1 break-words text-sm font-semibold">{medicine.batch_number || "-"}</p></div>}
+                    {visibleColumns.gst && <div className="rounded-md bg-muted/45 p-3"><p className="text-[11px] uppercase text-muted-foreground">GST %</p><p className="mt-1 text-sm font-semibold">{Number(medicine.gst_percent || 0)}%</p></div>}
                   </div>
                 </article>
               ))}

@@ -1490,7 +1490,7 @@ export default function TreatmentBills() {
     <DashboardLayout>
       <div className="responsive-data-page min-w-0 space-y-4 sm:space-y-6">
         {/* Page Header */}
-        <div className="responsive-page-header flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="responsive-page-header flex min-w-0 flex-col gap-3">
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
               <Receipt className="w-6 h-6" />
@@ -1500,7 +1500,7 @@ export default function TreatmentBills() {
               Manage bills, payments, and billing items
             </p>
           </div>
-          <div className="responsive-page-actions grid w-full min-w-0 gap-2 sm:grid-cols-2 xl:flex xl:w-auto xl:max-w-full">
+          <div className="responsive-page-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:max-w-full sm:flex-row sm:flex-wrap sm:self-end">
             {(currentRole === "super_admin" ||
               currentRole === "clinic_admin") &&
               clinicOptions.length > 0 && (
@@ -1508,7 +1508,7 @@ export default function TreatmentBills() {
                   value={selectedClinicId}
                   onValueChange={setSelectedClinicId}
                 >
-                  <SelectTrigger className="clinic-select-trigger !w-full min-w-0 xl:!w-auto">
+                  <SelectTrigger className="clinic-select-trigger !w-full min-w-0 sm:!w-80">
                     <SelectValue placeholder="Select clinic" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1521,7 +1521,7 @@ export default function TreatmentBills() {
                 </Select>
               )}
             {canAddBill && (
-              <Button className="w-full gap-2 xl:w-auto" onClick={openAddBill}>
+              <Button className="w-full shrink-0 gap-2 whitespace-nowrap sm:w-auto" onClick={openAddBill}>
                 <Plus className="w-4 h-4" />
                 Create Bill
               </Button>
@@ -1617,53 +1617,58 @@ export default function TreatmentBills() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold text-slate-950">
+                        {visibleColumns.has("bill_number") && <p className="break-words text-sm font-semibold text-slate-950">
                           {bill.bill_number || `Bill #${bill.id}`}
-                        </p>
-                        <p className="mt-1 truncate text-sm text-slate-600">
+                        </p>}
+                        {visibleColumns.has("bill_id") && <p className="mt-1 text-xs text-slate-500">Bill ID: {bill.id}</p>}
+                        {visibleColumns.has("patient_name") && <p className="mt-1 truncate text-sm text-slate-600">
                           {cleanDisplayName(bill.patient_name) || "Patient"}
-                        </p>
+                        </p>}
                       </div>
-                      <div className="shrink-0">
+                      {visibleColumns.has("status") && <div className="shrink-0">
                         {getStatusBadge(bill.status)}
-                      </div>
+                      </div>}
                     </div>
 
                     <div className="mt-4 grid grid-cols-3 gap-2 border-y border-slate-100 py-3">
-                      <div className="min-w-0">
+                      {visibleColumns.has("total_amount") && <div className="min-w-0">
                         <p className="text-[11px] uppercase text-slate-500">
                           Total
                         </p>
                         <p className="mt-1 truncate text-sm font-semibold text-slate-900">
                           {formatCurrency(bill.total_amount)}
                         </p>
-                      </div>
-                      <div className="min-w-0">
+                      </div>}
+                      {visibleColumns.has("paid_amount") && <div className="min-w-0">
                         <p className="text-[11px] uppercase text-slate-500">
                           Paid
                         </p>
                         <p className="mt-1 truncate text-sm font-semibold text-emerald-700">
                           {formatCurrency(bill.paid_amount)}
                         </p>
-                      </div>
-                      <div className="min-w-0">
+                      </div>}
+                      {visibleColumns.has("pending_amount") && <div className="min-w-0">
                         <p className="text-[11px] uppercase text-slate-500">
                           Due
                         </p>
                         <p className="mt-1 truncate text-sm font-semibold text-red-600">
                           {formatCurrency(getPendingAmount(bill))}
                         </p>
-                      </div>
+                      </div>}
+                      {visibleColumns.has("phone") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Phone</p><p className="mt-1 truncate text-sm font-semibold">{bill.phone || "-"}</p></div>}
+                      {visibleColumns.has("patient_code") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Patient Code</p><p className="mt-1 truncate text-sm font-semibold">{bill.patient_code || "-"}</p></div>}
+                      {visibleColumns.has("accountant_name") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Accountant</p><p className="mt-1 truncate text-sm font-semibold">{bill.accountant_name || "-"}</p></div>}
+                      {visibleColumns.has("appointment_id") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Appointment ID</p><p className="mt-1 truncate text-sm font-semibold">{bill.appointment_id || "-"}</p></div>}
                     </div>
 
                     <div className="mt-3 flex items-end justify-between gap-3">
                       <div className="min-w-0 text-xs text-slate-500">
-                        <p>{formatDate(bill.created_at)}</p>
-                        <p className="mt-1 capitalize">
+                        {visibleColumns.has("created_at") && <p>{formatDate(bill.created_at)}</p>}
+                        {visibleColumns.has("payment_method") && <p className="mt-1 capitalize">
                           {bill.payment_method || "Payment not recorded"}
-                        </p>
+                        </p>}
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
+                      {visibleColumns.has("actions") && <div className="flex shrink-0 items-center gap-1">
                         <Button
                           type="button"
                           variant="outline"
@@ -1734,7 +1739,7 @@ export default function TreatmentBills() {
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </div>
+                      </div>}
                     </div>
                   </article>
                 ))}
@@ -3157,7 +3162,9 @@ export default function TreatmentBills() {
                                 <p className="break-words text-sm font-semibold text-slate-900">
                                   {item.service_name}
                                 </p>
-                                {item.service_code && (
+                                {item.service_code &&
+                                  item.service_code.trim().toUpperCase() !==
+                                    "DOC_FEES" && (
                                   <p className="mt-1 text-xs text-slate-500">
                                     {item.service_code}
                                   </p>
@@ -3215,7 +3222,9 @@ export default function TreatmentBills() {
                                   <p className="font-semibold text-slate-900">
                                     {item.service_name}
                                   </p>
-                                  {item.service_code && (
+                                  {item.service_code &&
+                                    item.service_code.trim().toUpperCase() !==
+                                      "DOC_FEES" && (
                                     <p className="text-xs text-slate-500">
                                       {item.service_code}
                                     </p>

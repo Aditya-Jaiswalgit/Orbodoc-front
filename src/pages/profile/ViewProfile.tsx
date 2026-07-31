@@ -49,7 +49,10 @@ export default function ViewProfile() {
           {!profile.isEditing ? <ProfileSummaryCard
             avatarSrc={profile.avatarSrc}
             canManageVideoCalling={profile.canManageVideoCalling}
+            isDoctorRole={profile.isDoctorRole}
             isIndependentDoctor={profile.isIndependentDoctor}
+            isPatientRole={profile.isPatientRole}
+            isProfessionalRole={profile.isProfessionalRole}
             isUpdatingVideoCalling={profile.isUpdatingVideoCalling}
             profileData={profile.profileData}
             onVideoCallingChange={profile.handleVideoCallingChange}

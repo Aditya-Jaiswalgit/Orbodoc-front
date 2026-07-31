@@ -29,7 +29,7 @@ export function ProfileHeader(props: ProfileHeaderProps) {
         </Button>
       ) : (
         <div className="flex gap-2">
-          <Button onClick={props.onSave} className="gap-2" disabled={props.isSaving} permissionIgnore>
+          <Button type="button" onClick={props.onSave} className="gap-2" disabled={props.isSaving} permissionIgnore>
             {props.isSaving ? (
               <>
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -42,7 +42,7 @@ export function ProfileHeader(props: ProfileHeaderProps) {
               </>
             )}
           </Button>
-          <Button variant="outline" onClick={props.onCancel} className="gap-2" disabled={props.isSaving} permissionIgnore>
+          <Button type="button" variant="outline" onClick={props.onCancel} className="gap-2" disabled={props.isSaving} permissionIgnore>
             <X className="h-4 w-4" />
             Cancel
           </Button>

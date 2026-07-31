@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   Loader2,
   Package,
+  Pill,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -112,17 +113,32 @@ export function MedicineDialogs({
   return (
     <>
       <Dialog open={isAddDialogOpen} onOpenChange={onAddDialogChange}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Add New Medicine</DialogTitle>
-            <DialogDescription>Enter medicine details manually</DialogDescription>
+        <DialogContent className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:h-auto sm:max-h-[94dvh] sm:w-[calc(100vw-2rem)] sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white shadow-sm sm:h-11 sm:w-11">
+                <Pill className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg text-slate-950 sm:text-xl">
+                  Add New Medicine
+                </DialogTitle>
+                <DialogDescription className="mt-1 truncate text-sm">
+                  Enter medicine details manually
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <MedicineFormFields errors={errors} formData={formData} onChange={onFieldChange} />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onAddDialogChange(false)}>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6 sm:py-6">
+            <MedicineFormFields errors={errors} formData={formData} onChange={onFieldChange} />
+          </div>
+
+          <DialogFooter className="shrink-0 flex-row gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-4 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 flex-1 border-slate-300 sm:flex-none sm:min-w-28" onClick={() => onAddDialogChange(false)}>
               Cancel
             </Button>
-            <Button onClick={onAddMedicine} disabled={loadingAction}>
+            <Button type="button" className="h-11 flex-1 bg-teal-600 text-white hover:bg-teal-700 sm:flex-none sm:min-w-36" onClick={onAddMedicine} disabled={loadingAction}>
               {loadingAction ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -381,17 +397,32 @@ export function MedicineDialogs({
       </Dialog>
 
       <Dialog open={isEditDialogOpen} onOpenChange={onEditDialogChange}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Edit Medicine</DialogTitle>
-            <DialogDescription>Update the medicine details</DialogDescription>
+        <DialogContent className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:h-auto sm:max-h-[94dvh] sm:w-[calc(100vw-2rem)] sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white shadow-sm sm:h-11 sm:w-11">
+                <Pill className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg text-slate-950 sm:text-xl">
+                  Edit Medicine
+                </DialogTitle>
+                <DialogDescription className="mt-1 truncate text-sm">
+                  Update the medicine details
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <MedicineFormFields errors={errors} formData={formData} onChange={onFieldChange} />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onEditDialogChange(false)}>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6 sm:py-6">
+            <MedicineFormFields errors={errors} formData={formData} onChange={onFieldChange} />
+          </div>
+
+          <DialogFooter className="shrink-0 flex-row gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-4 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 flex-1 border-slate-300 sm:flex-none sm:min-w-28" onClick={() => onEditDialogChange(false)}>
               Cancel
             </Button>
-            <Button onClick={onUpdateMedicine} disabled={loadingAction}>
+            <Button type="button" className="h-11 flex-1 bg-teal-600 text-white hover:bg-teal-700 sm:flex-none sm:min-w-36" onClick={onUpdateMedicine} disabled={loadingAction}>
               {loadingAction ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

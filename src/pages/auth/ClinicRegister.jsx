@@ -9,6 +9,7 @@ import { RegistrationLeftPanel } from "@/components/auth/RegistrationLeftPanel";
 export default function ClinicRegister() {
   const [searchParams] = useSearchParams();
   const planId = searchParams.get("plan_id");
+  const billingCycle = searchParams.get("billing_cycle") || "monthly";
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -125,7 +126,17 @@ export default function ClinicRegister() {
       if (!response.ok) {
         throw new Error(result?.message || "Clinic registration failed");
       }
-      navigate(`/register/admin?clinic_id=${result.clinic_id}&plan_id=${result.plan_id}`);
+
+      const selectedPrice = Number(
+        billingCycle === "yearly" ? result?.prices?.yearly : result?.prices?.monthly,
+      );
+      const nextStep =
+        result?.requires_payment === false || selectedPrice === 0
+          ? "admin"
+          : "payment";
+      navigate(
+        `/register/${nextStep}?clinic_id=${result.clinic_id}&plan_id=${result.plan_id}&billing_cycle=${billingCycle}`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Clinic registration failed");
     } finally {

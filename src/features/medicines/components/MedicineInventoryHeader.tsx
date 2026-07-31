@@ -25,7 +25,7 @@ export function MedicineInventoryHeader({
   onImportClick,
 }: MedicineInventoryHeaderProps) {
   return (
-    <div className="responsive-page-header flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="responsive-page-header flex min-w-0 flex-col gap-4">
       <div className="min-w-0">
         <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
           <Pill className="h-6 w-6" />
@@ -36,13 +36,13 @@ export function MedicineInventoryHeader({
         </p>
       </div>
 
-      <div className="responsive-page-actions grid w-full min-w-0 grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3 xl:flex xl:w-auto xl:max-w-full">
+      <div className="responsive-page-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:max-w-full sm:flex-row sm:flex-wrap sm:self-end sm:justify-end">
         {clinicOptions.length > 0 && (
           <Select
             value={String(clinicId)}
             onValueChange={(value) => onClinicChange(Number(value) || 1)}
           >
-            <SelectTrigger className="clinic-select-trigger col-span-1 !w-full min-w-0 min-[480px]:col-span-2 sm:col-span-1">
+            <SelectTrigger className="clinic-select-trigger !w-full min-w-0 sm:!w-80">
               <SelectValue placeholder="Select clinic" />
             </SelectTrigger>
             <SelectContent>
@@ -55,11 +55,11 @@ export function MedicineInventoryHeader({
           </Select>
         )}
 
-        <Button variant="outline" className="min-w-0 gap-2" onClick={onImportClick}>
+        <Button variant="outline" className="w-full min-w-0 shrink-0 gap-2 whitespace-nowrap sm:w-auto" onClick={onImportClick}>
           <Upload className="h-4 w-4" />
           Import Excel
         </Button>
-        <Button className="min-w-0 gap-2" onClick={onAddClick}>
+        <Button className="w-full min-w-0 shrink-0 gap-2 whitespace-nowrap sm:w-auto" onClick={onAddClick}>
           <Plus className="h-4 w-4" />
           Add Medicine
         </Button>

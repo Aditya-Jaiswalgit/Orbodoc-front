@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Heart } from "lucide-react";
+import { AppStartupLoader } from "@/components/loading/BrandedLoaders";
 
 type OrboDocLoadingScreenProps = {
   ready: boolean;
@@ -74,27 +74,9 @@ export function OrboDocLoadingScreen({ ready }: OrboDocLoadingScreenProps) {
   return createPortal(
     <div
       aria-hidden="true"
-      className={`orbodoc-loading-overlay ${isExiting ? "orbodoc-loading-overlay--exit" : ""} ${prefersReducedMotion ? "orbodoc-loading-overlay--reduced" : ""}`}
+      className={`fixed inset-0 z-[10000] transition-opacity duration-300 ${isExiting ? "opacity-0" : "opacity-100"} ${prefersReducedMotion ? "transition-none" : ""}`}
     >
-      <div className="orbodoc-loading-shell">
-        <div className="orbodoc-loading-icon-wrap">
-          <div className="orbodoc-loading-orbit orbodoc-loading-orbit--outer" />
-          <div className="orbodoc-loading-orbit orbodoc-loading-orbit--inner" />
-          <div className="orbodoc-loading-icon-badge" />
-
-          <div className="orbodoc-loading-icon-stack" role="img" aria-label="OrboDoc is preparing your dashboard">
-            <span className="orbodoc-loading-icon-layer orbodoc-loading-icon-layer--active">
-              <Heart className="orbodoc-loading-icon" />
-            </span>
-          </div>
-        </div>
-
-        <div className="orbodoc-loading-progress" aria-hidden="true">
-          <div className="orbodoc-loading-progress-highlight" />
-        </div>
-
-        <p className="orbodoc-loading-text">Preparing your dashboard...</p>
-      </div>
+      <AppStartupLoader />
     </div>,
     document.body,
   );

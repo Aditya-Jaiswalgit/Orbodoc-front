@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { IndianRupee, Maximize2, Phone, PhoneOff, Video, Wallet } from "lucide-react";
 import { getVideoCallSocket } from "@/services/video-call/socket";
 import { toast } from "sonner";
+import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
 
 type IncomingCallPayload = {
   appointmentId: string;
@@ -119,7 +120,6 @@ export function GlobalCallOverlay() {
   );
   const [walletRechargeOpen, setWalletRechargeOpen] = useState(false);
   const [walletRechargeAmount, setWalletRechargeAmount] = useState("500");
-  const [walletRechargeReference, setWalletRechargeReference] = useState("");
   const [walletRecharging, setWalletRecharging] = useState(false);
   const [walletCheckLoading, setWalletCheckLoading] = useState(false);
   const [walletCheck, setWalletCheck] = useState<{
@@ -185,7 +185,6 @@ export function GlobalCallOverlay() {
       pendingAcceptCallRef.current = null;
       setWalletRechargeOpen(false);
       setWalletCheck(null);
-      setWalletRechargeReference("");
     }
   }, [incomingCall]);
 
@@ -398,34 +397,26 @@ export function GlobalCallOverlay() {
     try {
       setWalletRecharging(true);
       const token = sessionStorage.getItem("token") || "";
-      const response = await fetch(`${API_ROOT}/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+      await startPatientWalletRecharge({
+        amount: Number(walletRechargeAmount),
+        token,
+        patientName: user?.full_name,
+        patientEmail: user?.email,
+        patientPhone: user?.phone,
+        onSuccess: async () => {
+          toast.success("Wallet recharged successfully");
+          setWalletRechargeOpen(false);
+          const pendingCall = pendingAcceptCallRef.current;
+          pendingAcceptCallRef.current = null;
+          setWalletCheck(null);
+          setIncomingCall(pendingCall);
+          if (pendingCall) {
+            setTimeout(() => {
+              void acceptIncomingCall();
+            }, 150);
+          }
         },
-        body: JSON.stringify({
-          amount: Number(walletRechargeAmount),
-          paymentGatewayRef: walletRechargeReference,
-        }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "Wallet recharge failed");
-      }
-
-      toast.success("Wallet recharged successfully");
-      setWalletRechargeOpen(false);
-      const pendingCall = pendingAcceptCallRef.current;
-      pendingAcceptCallRef.current = null;
-      setWalletRechargeReference("");
-      setWalletCheck(null);
-      setIncomingCall(pendingCall);
-      if (pendingCall) {
-        setTimeout(() => {
-          void acceptIncomingCall();
-        }, 150);
-      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Wallet recharge failed");
     } finally {
@@ -590,7 +581,7 @@ export function GlobalCallOverlay() {
               Recharge Wallet
             </DialogTitle>
             <DialogDescription>
-              Your wallet balance is not enough for this call. Recharge now to join the consultation.
+              Your wallet balance is not enough for this call. Pay securely through Razorpay to recharge.
             </DialogDescription>
           </DialogHeader>
 
@@ -618,16 +609,6 @@ export function GlobalCallOverlay() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="incoming_wallet_reference">Payment Reference</Label>
-              <Input
-                id="incoming_wallet_reference"
-                value={walletRechargeReference}
-                onChange={(event) => setWalletRechargeReference(event.target.value)}
-                placeholder="Enter transaction/reference id"
-              />
-            </div>
-
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -641,8 +622,7 @@ export function GlobalCallOverlay() {
                 onClick={() => void handleWalletRecharge()}
                 disabled={
                   walletRecharging ||
-                  Number(walletRechargeAmount || 0) <= 0 ||
-                  !walletRechargeReference.trim()
+                  Number(walletRechargeAmount || 0) <= 0
                 }
               >
                 <IndianRupee className="mr-2 h-4 w-4" />

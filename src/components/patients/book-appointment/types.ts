@@ -25,6 +25,7 @@ export interface DoctorOption {
   doctorType?: string;
   consultationFee?: number;
   videoRatePerMinute?: number;
+  isDoctor?: boolean;
   isVideoEnabled?: boolean;
 }
 

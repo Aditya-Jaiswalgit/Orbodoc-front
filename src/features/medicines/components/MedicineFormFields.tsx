@@ -16,7 +16,7 @@ export function MedicineFormFields({
   onChange: (field: keyof FormData, value: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&_input]:h-11 [&_input]:border-slate-300 [&_input]:bg-white [&_input]:text-base sm:[&_input]:text-sm [&_label]:text-sm [&_label]:font-medium [&_label]:text-slate-700">
       <div className="col-span-1 space-y-2 sm:col-span-2">
         <Label>Medicine Name <span className="text-destructive">*</span></Label>
         <Input
@@ -88,6 +88,7 @@ export function MedicineFormFields({
           fromYear={new Date().getFullYear() - 10}
           toYear={new Date().getFullYear() + 30}
           invalid={Boolean(errors.expiry_date)}
+          className="h-11 border-slate-300 bg-white text-base sm:text-sm"
         />
         {errors.expiry_date ? <p className="mt-1 text-sm text-red-500">{errors.expiry_date}</p> : null}
       </div>

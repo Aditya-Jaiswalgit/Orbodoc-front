@@ -1,5 +1,17 @@
 import { API_ROOT } from "@/config/api";
 
+export class SignupApiError extends Error {
+  code?: string;
+  field?: string;
+
+  constructor(result: { message?: string; code?: string; field?: string }, fallback: string) {
+    super(result?.message || fallback);
+    this.name = "SignupApiError";
+    this.code = result?.code;
+    this.field = result?.field;
+  }
+}
+
 export async function fetchStates() {
   const response = await fetch(`${API_ROOT}/location/states`);
   const result = await response.json().catch(() => ({}));
@@ -56,7 +68,15 @@ export async function registerClinic(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result?.message || "Failed to register clinic");
+  if (!response.ok) {
+    const isDuplicate = response.status === 409 || /already exists|already registered/i.test(result?.message || "");
+    throw new SignupApiError(
+      isDuplicate
+        ? { ...result, code: result?.code || "DUPLICATE_ENTRY", field: result?.field || "clinic_email" }
+        : result,
+      "Failed to register clinic",
+    );
+  }
   return result;
 }
 
@@ -67,6 +87,14 @@ export async function registerAdmin(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result?.message || "Failed to register admin");
+  if (!response.ok) {
+    const isDuplicate = response.status === 409 || /already exists|already registered/i.test(result?.message || "");
+    throw new SignupApiError(
+      isDuplicate
+        ? { ...result, code: result?.code || "DUPLICATE_ENTRY", field: result?.field || "email" }
+        : result,
+      "Failed to register admin",
+    );
+  }
   return result;
 }

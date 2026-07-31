@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { getDashboardPathByRole } from "@/features/navigation/roleNavigation";
-import { fetchCities, fetchStates, registerAdmin, registerClinic } from "@/services/api/auth/signupService";
+import { SignupApiError, fetchCities, fetchStates, registerAdmin, registerClinic } from "@/services/api/auth/signupService";
 import { useSignupForgotPassword } from "@/hooks/auth/useSignupForgotPassword";
 import type {
   AuthTab,
@@ -205,13 +205,15 @@ export function useSignupPage() {
         city_id: selectedCityId ? Number(selectedCityId) : null,
         state_id: selectedStateId ? Number(selectedStateId) : null,
       });
-      await registerAdmin({
+      const adminRegistration = {
         clinic_id: clinicResult?.clinic_id,
         plan_id: Number(pricingSource.planId),
+        billing_cycle: pricingSource.billingCycle,
         full_name: registrationForm.owner_name,
         email: registrationForm.owner_email,
         phone: registrationForm.owner_phone,
         password: registrationForm.owner_password,
+        confirm_password: registrationForm.owner_confirm_password,
         ...(isDoctor
           ? {
               role: "doctor",
@@ -219,16 +221,65 @@ export function useSignupPage() {
               specialization: registrationForm.doctor_specialization || null,
               qualification: registrationForm.doctor_qualification || null,
               registration_number: registrationForm.doctor_registration_no || null,
-              experience_years: registrationForm.doctor_experience ? Number(registrationForm.doctor_experience) : null,
+              experience_years: registrationForm.doctor_experience
+                ? Number(registrationForm.doctor_experience)
+                : null,
               department: registrationForm.doctor_department || null,
-              consultation_fee: registrationForm.doctor_consultation_fee ? Number(registrationForm.doctor_consultation_fee) : null,
+              consultation_fee: registrationForm.doctor_consultation_fee
+                ? Number(registrationForm.doctor_consultation_fee)
+                : null,
             }
           : {}),
-      });
-      await loginStaff(registrationForm.owner_email, registrationForm.owner_password);
-      navigate(getDashboardPathByRole(getRoleFromSession()), { replace: true });
+      };
+
+      const selectedPrice = Number(
+        pricingSource.billingCycle === "yearly"
+          ? clinicResult?.prices?.yearly
+          : clinicResult?.prices?.monthly,
+      );
+      const isFreePlan = clinicResult?.requires_payment === false || selectedPrice === 0;
+
+      if (isFreePlan) {
+        await registerAdmin(adminRegistration);
+        await loginStaff(registrationForm.owner_email, registrationForm.owner_password);
+        sessionStorage.removeItem("registration_admin_prefill");
+        navigate(getDashboardPathByRole(getRoleFromSession()), { replace: true });
+        return;
+      }
+
+      sessionStorage.setItem(
+        "registration_admin_prefill",
+        JSON.stringify(adminRegistration),
+      );
+      navigate(
+        `/register/payment?clinic_id=${clinicResult?.clinic_id}&plan_id=${Number(pricingSource.planId)}&billing_cycle=${pricingSource.billingCycle}`,
+        { replace: true },
+      );
     } catch (signupError) {
-      setError(signupError instanceof Error ? signupError.message : "Registration failed");
+      if (signupError instanceof SignupApiError && signupError.code === "DUPLICATE_ENTRY") {
+        const field =
+          signupError.field === "clinic_email"
+            ? "clinic_email"
+            : signupError.field === "email"
+              ? "owner_email"
+              : signupError.field === "clinic_phone"
+                ? "clinic_phone"
+                : signupError.field === "phone"
+                  ? "owner_phone"
+                  : null;
+
+        if (field) {
+          setRegistrationErrors((previous) => ({
+            ...previous,
+            [field]: signupError.message,
+          }));
+          setError("");
+        } else {
+          setError(signupError.message);
+        }
+      } else {
+        setError(signupError instanceof Error ? signupError.message : "Registration failed");
+      }
     } finally {
       setIsLoading(false);
     }

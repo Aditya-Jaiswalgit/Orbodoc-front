@@ -29,6 +29,7 @@ export function EmergencyContactSection({
                   <Input
                     placeholder={placeholder}
                     {...field}
+                    type={name === "emergencyContact" ? "tel" : "text"}
                     {...(name === "emergencyContact"
                       ? {
                           inputMode: "numeric" as const,

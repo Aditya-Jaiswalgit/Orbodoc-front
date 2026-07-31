@@ -4045,25 +4045,33 @@ export default function RolePermissionsPage({
       </Dialog>
 
       <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>
-              {roleMode === "create" ? "Create Role" : "Edit Role"}
-            </DialogTitle>
-            <DialogDescription>
-              {roleMode === "create"
-                ? "Add a new user role."
-                : "Update the role name."}
-            </DialogDescription>
+        <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:w-[calc(100vw-2rem)] sm:max-w-[520px]">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white shadow-sm sm:h-11 sm:w-11">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg text-slate-950 sm:text-xl">
+                  {roleMode === "create" ? "Create Role" : "Edit Role"}
+                </DialogTitle>
+                <DialogDescription className="mt-1 truncate text-sm">
+                  {roleMode === "create"
+                    ? "Add a new user role."
+                    : "Update the role name."}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="space-y-3">
+
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6 sm:py-6">
             {roleMode === "create" && canChooseClinicForCreate ? (
               <Select
                 value={selectedPermissionClinicId}
                 onValueChange={setSelectedPermissionClinicId}
                 disabled={clinicOptions.length === 0}
               >
-                <SelectTrigger className="clinic-select-trigger">
+                <SelectTrigger className="clinic-select-trigger h-11 border-slate-300 bg-white text-base sm:text-sm">
                   <SelectValue placeholder="Select clinic" />
                 </SelectTrigger>
                 <SelectContent>
@@ -4079,14 +4087,17 @@ export default function RolePermissionsPage({
               value={roleName}
               onChange={(event) => setRoleName(event.target.value)}
               placeholder="Role name"
+              className="h-11 border-slate-300 bg-white text-base sm:text-sm"
             />
           </div>
-          <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => setRoleDialogOpen(false)}>
+
+          <DialogFooter className="shrink-0 flex-row gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-4 sm:space-x-0">
+            <Button type="button" variant="outline" className="h-11 flex-1 border-slate-300 sm:flex-none sm:min-w-28" onClick={() => setRoleDialogOpen(false)}>
               Cancel
             </Button>
             <Button
-              className="w-full sm:w-auto"
+              type="button"
+              className="h-11 flex-1 bg-teal-600 text-white hover:bg-teal-700 sm:flex-none sm:min-w-32"
               onClick={() => void handleSaveRole()}
               disabled={submittingRole}
             >

@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Bell, CheckCircle2, Loader2, Megaphone, Plus, Search } from "lucide-react";
+import { Bell, CheckCircle2, Loader2, Search, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { RefreshButton } from "@/components/common/RefreshButton";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +15,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { fetchUserRoles, prettifyRoleName, type UserRoleRecord } from "@/features/admin/services/roleManagementApi";
 import {
-  broadcastNotification,
+  clearMyNotifications,
   fetchMyClinicOptions,
   fetchMyNotifications,
   fetchNotificationCategories,
@@ -74,6 +75,8 @@ const getClinicFilterValue = (clinicId?: string | number | null, clinicName?: st
 
 export default function AdminNotificationsPage() {
   const { role } = useAuth();
+  const notificationPermission = useObjectPermission("notifications");
+  const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = role === "super_admin";
   const canManageNotificationAdmin = role === "super_admin" || role === "clinic_admin";
 
@@ -89,7 +92,9 @@ export default function AdminNotificationsPage() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [searchText, setSearchText] = useState("");
-  const [activeTab, setActiveTab] = useState("subscriptions");
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get("tab") === "history" ? "history" : "subscriptions",
+  );
   const [statusFilter, setStatusFilter] = useState<"all" | "read" | "unread">("all");
   const [historyRoleFilter, setHistoryRoleFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -101,12 +106,22 @@ export default function AdminNotificationsPage() {
   const [subscriptionPage, setSubscriptionPage] = useState(1);
   const [modalSubscriptionPage, setModalSubscriptionPage] = useState(1);
 
-  const [broadcastClinicId, setBroadcastClinicId] = useState("");
-  const [broadcastCategoryId, setBroadcastCategoryId] = useState("");
-  const [broadcastTitle, setBroadcastTitle] = useState("");
-  const [broadcastMessage, setBroadcastMessage] = useState("");
-  const [broadcastRoleId, setBroadcastRoleId] = useState("all");
-  const [showBroadcastForm, setShowBroadcastForm] = useState(false);
+  useEffect(() => {
+    const requestedTab = searchParams.get("tab");
+    if (
+      requestedTab === "history" ||
+      requestedTab === "subscriptions" ||
+      (requestedTab === "category" && canManageNotificationAdmin)
+    ) {
+      setActiveTab(requestedTab);
+    }
+  }, [canManageNotificationAdmin, searchParams]);
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    setSearchParams({ tab }, { replace: true });
+  };
+
 
   const loadData = async () => {
     setLoading(true);
@@ -264,13 +279,6 @@ export default function AdminNotificationsPage() {
       return logRoleId === roleFilter || logRoleName === roleFilter.toLowerCase();
     });
   }, [logs, roleFilter]);
-
-  const groupedByCategoryCount = useMemo(() => {
-    return categories.map((cat) => {
-      const count = history.filter((item) => item.not_cat_name === cat.not_cat_name).length;
-      return { ...cat, count };
-    });
-  }, [categories, history]);
 
   const subscriptionUsers = useMemo<SubscriptionUserGroup[]>(() => {
     const grouped = new Map<string, SubscriptionUserGroup>();
@@ -446,6 +454,19 @@ export default function AdminNotificationsPage() {
     }
   };
 
+  const handleClearHistory = async () => {
+    try {
+      setSaving(true);
+      await clearMyNotifications();
+      await loadData();
+      toast.success("Notification history cleared");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to clear notification history");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const openSubscriptionModal = (group: SubscriptionUserGroup) => {
     const draft = group.rows.reduce<Record<string, boolean>>((acc, item, index) => {
       acc[getSubscriptionRowKey(item, index)] = boolFromApi(item.is_subscribed);
@@ -497,33 +518,6 @@ export default function AdminNotificationsPage() {
     }
   };
 
-  const handleBroadcast = async () => {
-    if (!broadcastCategoryId || !broadcastMessage.trim()) {
-      toast.error("Category and message are required");
-      return;
-    }
-
-    try {
-      setSaving(true);
-      await broadcastNotification({
-        clinic_id: isSuperAdmin && broadcastClinicId.trim() ? Number(broadcastClinicId) : undefined,
-        not_cat_id: Number(broadcastCategoryId),
-        title: broadcastTitle.trim() || undefined,
-        message: broadcastMessage.trim(),
-        ...(broadcastRoleId !== "all" ? { role_id: Number(broadcastRoleId) } : {}),
-      });
-
-      setBroadcastTitle("");
-      setBroadcastMessage("");
-      await loadData();
-      toast.success("Notification broadcasted");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to broadcast");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (loading) {
     return (
       <DashboardLayout>
@@ -542,7 +536,7 @@ export default function AdminNotificationsPage() {
           <p className="mt-2 text-sm text-slate-600 sm:text-base">Manage history, categories, templates and user subscriptions.</p>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
           <div className="w-full">
             <TabsList className={`grid h-auto w-full grid-cols-1 gap-1 bg-slate-300/80 p-1 sm:grid-cols-2 ${canManageNotificationAdmin ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
               <TabsTrigger className="whitespace-normal px-3 py-2 text-center text-xs sm:text-sm" value="history">Notification History</TabsTrigger>
@@ -560,6 +554,11 @@ export default function AdminNotificationsPage() {
                   <Button className="w-full sm:w-auto" variant="outline" disabled={saving} onClick={() => void handleMarkAllRead()}>
                     <CheckCircle2 className="mr-2 h-4 w-4" /> Mark All Read
                   </Button>
+                  {notificationPermission.canDelete ? (
+                    <Button className="w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 sm:w-auto" variant="outline" disabled={saving || history.length === 0} onClick={() => void handleClearHistory()}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Clear History
+                    </Button>
+                  ) : null}
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -697,116 +696,49 @@ export default function AdminNotificationsPage() {
 
           {canManageNotificationAdmin && (
           <TabsContent value="category" className="space-y-4">
-            <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+            <div>
               <Card>
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <CardTitle className="text-2xl sm:text-3xl">Category Messages</CardTitle>
-                  <Button size="sm" className="w-full sm:w-auto" onClick={() => setShowBroadcastForm((prev) => !prev)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    {showBroadcastForm ? "Hide Form" : "Add"}
-                  </Button>
+                <CardHeader>
+                  <CardTitle className="text-2xl sm:text-3xl">Notification Categories</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {showBroadcastForm && (
-                    <div className="space-y-3 rounded-md border bg-slate-50 p-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-base font-semibold">Broadcast Notification</h3>
-                        <Megaphone className="h-4 w-4 text-cyan-600" />
-                      </div>
-                      {isSuperAdmin && (
-                        <Input
-                          placeholder="Clinic ID (required for super admin broadcast)"
-                          value={broadcastClinicId}
-                          onChange={(e) => setBroadcastClinicId(e.target.value)}
-                        />
-                      )}
-                      <Select value={broadcastCategoryId} onValueChange={setBroadcastCategoryId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories.map((item) => (
-                            <SelectItem key={item.not_cat_id} value={String(item.not_cat_id)}>
-                              {item.not_cat_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        placeholder="Title (optional)"
-                        value={broadcastTitle}
-                        onChange={(e) => setBroadcastTitle(e.target.value)}
-                      />
-                      <Textarea
-                        placeholder="Notification message"
-                        value={broadcastMessage}
-                        onChange={(e) => setBroadcastMessage(e.target.value)}
-                      />
-                      <Select value={broadcastRoleId} onValueChange={setBroadcastRoleId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select Role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Roles</SelectItem>
-                          {roles.map((roleItem) => (
-                            <SelectItem key={`broadcast-role-${roleItem.role_id}`} value={String(roleItem.role_id)}>
-                              {prettifyRoleName(roleItem.role_name)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Button className="w-full" disabled={saving} onClick={() => void handleBroadcast()}>
-                        Send Broadcast
-                      </Button>
-                    </div>
-                  )}
                   <div className="space-y-2 md:hidden">
-                    {logs.map((item) => (
-                      <div key={`mobile-log-${item.not_log_id}`} className="rounded-md border bg-slate-50 p-3">
+                    {categories.map((item) => (
+                      <div key={`mobile-category-${item.not_cat_id}`} className="rounded-md border bg-slate-50 p-3">
                         <div className="text-sm">
                           <span className="font-semibold text-slate-700">Category:</span>{" "}
-                          {history.find((h) => Number(h.not_id) === Number(item.not_id))?.not_cat_name || "-"}
+                          {item.not_cat_name || "-"}
                         </div>
                         <div className="mt-2 text-sm break-words">
-                          <span className="font-semibold text-slate-700">Message:</span> {item.message || "-"}
-                        </div>
-                        <div className="mt-2 text-sm">
-                          <span className="font-semibold text-slate-700">Status:</span> {item.status || "-"}
-                        </div>
-                        <div className="mt-2 text-sm">
-                          <span className="font-semibold text-slate-700">Sent At:</span> {formatDateTime(item.sent_at)}
+                          <span className="font-semibold text-slate-700">Description:</span> {item.description || "-"}
                         </div>
                       </div>
                     ))}
-                    {logs.length === 0 && (
+                    {categories.length === 0 && (
                       <div className="rounded-md border py-8 text-center text-sm text-slate-500">
-                        No category messages available.
+                        No notification categories available.
                       </div>
                     )}
                   </div>
                   <div className="hidden overflow-x-auto rounded-md border md:block">
-                    <Table className="min-w-[680px]">
+                    <Table>
                       <TableHeader>
                         <TableRow className="bg-slate-200/90">
                           <TableHead>Category</TableHead>
-                          <TableHead>Message</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Sent At</TableHead>
+                          <TableHead>Description</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {logs.map((item) => (
-                          <TableRow key={item.not_log_id}>
-                            <TableCell>{history.find((h) => Number(h.not_id) === Number(item.not_id))?.not_cat_name || "-"}</TableCell>
-                            <TableCell className="max-w-[480px] truncate">{item.message || "-"}</TableCell>
-                            <TableCell>{item.status || "-"}</TableCell>
-                            <TableCell>{formatDateTime(item.sent_at)}</TableCell>
+                        {categories.map((item) => (
+                          <TableRow key={item.not_cat_id}>
+                            <TableCell className="font-semibold">{item.not_cat_name || "-"}</TableCell>
+                            <TableCell>{item.description || "-"}</TableCell>
                           </TableRow>
                         ))}
-                        {logs.length === 0 && (
+                        {categories.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={4} className="py-8 text-center text-sm text-slate-500">
-                              No category messages available.
+                            <TableCell colSpan={2} className="py-8 text-center text-sm text-slate-500">
+                              No notification categories available.
                             </TableCell>
                           </TableRow>
                         )}
@@ -816,19 +748,6 @@ export default function AdminNotificationsPage() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-2xl sm:text-3xl"><Bell className="h-5 w-5" />Categories</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {categories.map((item) => (
-                    <div key={item.not_cat_id} className="flex items-center justify-between gap-3 rounded-md border bg-slate-50 px-3 py-2">
-                      <span className="min-w-0 break-words font-semibold">{item.not_cat_name}</span>
-                      <Badge>{groupedByCategoryCount.find((x) => x.not_cat_id === item.not_cat_id)?.count ?? 0}</Badge>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
             </div>
           </TabsContent>
           )}

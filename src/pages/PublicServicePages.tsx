@@ -68,7 +68,6 @@ export function PublicVideoConsultationPage() {
         consultationWalletLoading={page.consultationWalletLoading}
         consultationRechargeOpen={page.consultationRechargeOpen}
         consultationRechargeAmount={page.consultationRechargeAmount}
-        consultationRechargeReference={page.consultationRechargeReference}
         consultationRecharging={page.consultationRecharging}
         consultationPricingSummary={page.consultationPricingSummary}
         consultationHasInsufficientWallet={page.consultationHasInsufficientWallet}
@@ -79,7 +78,6 @@ export function PublicVideoConsultationPage() {
         onConsultationSubmit={() => void page.submitConsultationFromLanding()}
         onConsultationRechargeOpenChange={page.setConsultationRechargeOpen}
         onConsultationRechargeAmountChange={page.setConsultationRechargeAmount}
-        onConsultationRechargeReferenceChange={page.setConsultationRechargeReference}
         onConsultationRecharge={() => void page.rechargeConsultationWallet()}
         onConsultationSuccessClose={page.closeConsultationSuccess}
         onDoctorSearchQueryChange={page.setDoctorSearchQuery}

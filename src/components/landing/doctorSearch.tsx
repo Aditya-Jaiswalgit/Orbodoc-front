@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, FilterX, MapPin, RefreshCcw, Search, Sparkles, Star, Video, X } from "lucide-react";
+import { AlertCircle, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, FilterX, GraduationCap, MapPin, RefreshCcw, Search, Sparkles, Video, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +61,9 @@ export type LandingDoctor = {
   clinicName?: string;
   fullName: string;
   specialization: string;
+  department?: string;
+  qualification?: string;
+  experienceYears?: number;
   doctorType?: string;
   consultationFee?: number;
   videoRatePerMinute?: number;
@@ -71,6 +74,7 @@ export type LandingDoctor = {
   pricingLabel?: string;
   supportsVideo: boolean;
   avatarColor: string | null;
+  profilePhotoUrl?: string;
   city: string;
 };
 
@@ -96,23 +100,61 @@ function getInitials(fullName: string) {
 
 export function DoctorCard({ doctor, onVideoClick }: DoctorCardProps) {
   const avatarColor = doctor.avatarColor || stringToColor(doctor.id);
+  const profileDetails = [
+    doctor.department
+      ? { label: "Department", value: doctor.department, icon: Building2 }
+      : null,
+    doctor.qualification
+      ? { label: "Qualification", value: doctor.qualification, icon: GraduationCap }
+      : null,
+    doctor.experienceYears !== undefined
+      ? {
+          label: "Experience",
+          value: `${doctor.experienceYears} ${doctor.experienceYears === 1 ? "year" : "years"} experience`,
+          icon: BriefcaseBusiness,
+        }
+      : null,
+  ].filter((detail): detail is { label: string; value: string; icon: typeof Building2 } => Boolean(detail));
 
   return (
-    <article className="overflow-hidden rounded-[24px] border border-[#d7e4e1] bg-white shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
-      <div className="p-5">
+    <article className="flex h-full flex-col overflow-hidden rounded-[24px] border border-[#d7e4e1] bg-white shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
+      <div className="flex-1 p-5">
         <div
-          className="landing-card-media mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl font-bold text-white"
+          className="landing-card-media relative mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-full text-4xl font-bold text-white"
           style={{ backgroundColor: avatarColor }}
         >
-          {getInitials(doctor.fullName)}
+          <span aria-hidden="true">{getInitials(doctor.fullName)}</span>
+          {doctor.profilePhotoUrl ? (
+            <img
+              key={doctor.profilePhotoUrl}
+              src={doctor.profilePhotoUrl}
+              alt={`${doctor.fullName} profile`}
+              className="absolute inset-0 h-full w-full object-cover"
+              loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          ) : null}
         </div>
         <h4 className="mt-4 text-center text-xl font-bold leading-tight text-[#0f172a] sm:text-[1.75rem]">{doctor.fullName}</h4>
         <p className="mt-1 text-center text-sm text-[#6f858e]">{doctor.specialization}</p>
-        <div className="mt-3 flex items-center justify-center gap-1 text-[#f59e0b]">
-          <Star className="h-4 w-4 fill-current" />
-          <span className="ml-1 text-sm text-[#475e68]">
-            {doctor.avgRating.toFixed(1)} - {doctor.reviewsCount} reviews
-          </span>
+        {profileDetails.length ? (
+          <dl className="mx-auto mt-3 grid max-w-[16rem] gap-2 border-y border-[#edf3f1] py-3">
+            {profileDetails.map(({ label, value, icon: Icon }) => (
+              <div key={label} className="flex min-w-0 items-start gap-2 text-sm text-[#475e68]">
+                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0f766e]" aria-hidden="true" />
+                <div className="min-w-0 leading-5">
+                  <dt className="sr-only">{label}</dt>
+                  <dd className="break-words">{value}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <div className="mt-3 flex items-center justify-center gap-1.5 text-[#475e68]">
+          <MapPin className="h-4 w-4 text-[#0f766e]" />
+          <span className="text-sm">{doctor.city || "Online"}</span>
         </div>
         <p className="mt-3 text-center text-base text-[#29424b]">
           <span className="font-bold text-[#0f766e]">Rs {doctor.sessionFee.toLocaleString("en-IN")}</span>

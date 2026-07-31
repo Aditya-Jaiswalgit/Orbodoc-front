@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, Loader2, Stethoscope, Video } from "lucide-react";
 import { apiRequest } from "@/services/api/client";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
+import { API_ORIGIN } from "@/config/api";
 
 const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
@@ -45,13 +46,16 @@ function normalizeDoctorsPayload(payload) {
 }
 
 function buildDoctorPhoto(doctor) {
-  return (
+  const rawPhoto = (
     doctor?.profile_photo_url ||
     doctor?.photo ||
     doctor?.image ||
     doctor?.avatar_url ||
     ""
   );
+  if (!rawPhoto) return "";
+  if (/^(https?:\/\/|data:image\/|blob:)/i.test(rawPhoto)) return rawPhoto;
+  return `${API_ORIGIN}${String(rawPhoto).startsWith("/") ? "" : "/"}${rawPhoto}`;
 }
 
 function formatSessionPrice(doctor) {

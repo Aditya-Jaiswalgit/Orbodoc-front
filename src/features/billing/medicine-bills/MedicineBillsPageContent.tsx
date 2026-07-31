@@ -1914,7 +1914,7 @@ export default function MedicineBillsPage() {
     <DashboardLayout>
       <div className="responsive-data-page min-w-0 space-y-4 sm:space-y-6">
         {/* Header */}
-        <div className="responsive-page-header flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="responsive-page-header flex min-w-0 flex-col gap-4">
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
               <Receipt className="w-6 h-6" />
@@ -1924,7 +1924,7 @@ export default function MedicineBillsPage() {
               Manage medicine bills and payments
             </p>
           </div>
-          <div className="responsive-page-actions grid w-full min-w-0 gap-2 sm:grid-cols-2 xl:flex xl:w-auto xl:max-w-full">
+          <div className="responsive-page-actions flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:max-w-full sm:flex-row sm:flex-wrap sm:self-end">
             {(normalizedRoleName === "super_admin" ||
               normalizedRoleName === "clinic_admin") &&
               clinicOptions.length > 0 && (
@@ -1932,7 +1932,7 @@ export default function MedicineBillsPage() {
                   value={selectedClinicId}
                   onValueChange={setSelectedClinicId}
                 >
-                  <SelectTrigger className="clinic-select-trigger !w-full min-w-0 xl:!w-auto">
+                  <SelectTrigger className="clinic-select-trigger !w-full min-w-0 sm:!w-80">
                     <SelectValue placeholder="Select clinic" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1946,7 +1946,7 @@ export default function MedicineBillsPage() {
               )}
             {billsPermission.canAdd && (
               <Button
-                className="w-full gap-2 xl:w-auto"
+                className="w-full shrink-0 gap-2 whitespace-nowrap sm:w-auto"
                 onClick={() => setIsCreateBillDialogOpen(true)}
               >
                 <Plus className="w-4 h-4" />
@@ -2020,68 +2020,59 @@ export default function MedicineBillsPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold text-slate-950">
+                          {visibleColumns.has("bill_number") && <p className="break-words text-sm font-semibold text-slate-950">
                             {bill.bill_number || `Bill-${bill.id}`}
-                          </p>
-                          <p className="mt-1 truncate text-sm text-slate-600">
+                          </p>}
+                          {visibleColumns.has("patient_name") && <p className="mt-1 truncate text-sm text-slate-600">
                             {bill.patient_name || `Patient ${bill.patient_id}`}
-                          </p>
+                          </p>}
                         </div>
-                        <Badge
+                        {visibleColumns.has("status") && <Badge
                           className={`shrink-0 ${getStatusBadgeColor(bill.status)}`}
                         >
                           {bill.status}
-                        </Badge>
+                        </Badge>}
                       </div>
 
                       <div className="mt-4 grid grid-cols-3 gap-2 border-y border-slate-100 py-3">
-                        <div className="min-w-0">
+                        {visibleColumns.has("total_amount") && <div className="min-w-0">
                           <p className="text-[11px] uppercase text-slate-500">
                             Total
                           </p>
                           <p className="mt-1 truncate text-sm font-semibold text-slate-900">
                             {formatBillCurrency(bill.total_amount)}
                           </p>
-                        </div>
-                        <div className="min-w-0">
+                        </div>}
+                        {visibleColumns.has("paid_amount") && <div className="min-w-0">
                           <p className="text-[11px] uppercase text-slate-500">
                             Paid
                           </p>
                           <p className="mt-1 truncate text-sm font-semibold text-emerald-700">
                             {formatBillCurrency(bill.paid_amount)}
                           </p>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[11px] uppercase text-slate-500">
-                            Due
-                          </p>
-                          <p className="mt-1 truncate text-sm font-semibold text-red-600">
-                            {formatBillCurrency(
-                              Math.max(
-                                Number(bill.total_amount || 0) -
-                                  Number(bill.paid_amount || 0),
-                                0,
-                              ),
-                            )}
-                          </p>
-                        </div>
+                        </div>}
+                        {visibleColumns.has("subtotal") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Subtotal</p><p className="mt-1 truncate text-sm font-semibold">{formatBillCurrency(bill.subtotal)}</p></div>}
+                        {visibleColumns.has("tax_amount") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Tax</p><p className="mt-1 truncate text-sm font-semibold">{formatBillCurrency(bill.tax_amount)}</p></div>}
+                        {visibleColumns.has("patient_phone") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Phone</p><p className="mt-1 truncate text-sm font-semibold">{bill.patient_phone || "-"}</p></div>}
+                        {visibleColumns.has("patient_code") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Patient Code</p><p className="mt-1 truncate text-sm font-semibold">{bill.patient_code || "-"}</p></div>}
+                        {visibleColumns.has("pharmacist_name") && <div className="min-w-0"><p className="text-[11px] uppercase text-slate-500">Pharmacist</p><p className="mt-1 truncate text-sm font-semibold">{bill.pharmacist_name || "-"}</p></div>}
                       </div>
 
                       <div className="mt-3 flex items-end justify-between gap-3">
                         <div className="min-w-0 text-xs text-slate-500">
-                          <p>
+                          {visibleColumns.has("created_at") && <p>
                             {bill.created_at
                               ? format(
                                   new Date(bill.created_at),
                                   "dd MMM yyyy",
                                 )
                               : "-"}
-                          </p>
-                          <p className="mt-1 capitalize">
+                          </p>}
+                          {visibleColumns.has("payment_method") && <p className="mt-1 capitalize">
                             {bill.payment_method || "Payment not recorded"}
-                          </p>
+                          </p>}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
+                        {visibleColumns.has("actions") && <div className="flex shrink-0 items-center gap-1">
                           <Button
                             type="button"
                             size="icon"
@@ -2135,7 +2126,7 @@ export default function MedicineBillsPage() {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
-                        </div>
+                        </div>}
                       </div>
                     </article>
                   ))}

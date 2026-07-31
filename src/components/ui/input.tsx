@@ -19,11 +19,16 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
     ref,
   ) => {
     const fieldIdentity = `${id || ""} ${name || ""}`.toLowerCase();
+    const compactFieldIdentity = fieldIdentity.replace(/[^a-z0-9]/g, "");
+    const isContactTextField =
+      /(?:emergency)?contactname/.test(compactFieldIdentity) ||
+      /(?:emergency)?contactrelation/.test(compactFieldIdentity);
     const isPhoneField =
       type === "tel" ||
-      /(phone|mobile|contact.?number|emergency.?contact|whatsapp)/.test(
-        fieldIdentity,
-      );
+      (!isContactTextField &&
+        /(phone|mobile|contact.?number|emergency.?contact|whatsapp)/.test(
+          fieldIdentity,
+        ));
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       if (isPhoneField) {

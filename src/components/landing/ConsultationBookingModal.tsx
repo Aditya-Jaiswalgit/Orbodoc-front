@@ -25,7 +25,6 @@ type ConsultationBookingModalProps = {
   walletLoading: boolean;
   rechargeOpen: boolean;
   rechargeAmount: string;
-  rechargeReference: string;
   recharging: boolean;
   pricingSummary: {
     mode: "per_minute" | "fixed_fee";
@@ -56,7 +55,6 @@ type ConsultationBookingModalProps = {
   onSubmit: () => void;
   onRechargeOpenChange: (open: boolean) => void;
   onRechargeAmountChange: (value: string) => void;
-  onRechargeReferenceChange: (value: string) => void;
   onRecharge: () => void;
 };
 
@@ -92,7 +90,6 @@ export function ConsultationBookingModal({
   walletLoading,
   rechargeOpen,
   rechargeAmount,
-  rechargeReference,
   recharging,
   pricingSummary,
   hasInsufficientWallet,
@@ -105,7 +102,6 @@ export function ConsultationBookingModal({
   onSubmit,
   onRechargeOpenChange,
   onRechargeAmountChange,
-  onRechargeReferenceChange,
   onRecharge,
 }: ConsultationBookingModalProps) {
   const normalizedPhone = normalizeIndianMobileNumber(form.phoneNumber);
@@ -378,7 +374,7 @@ export function ConsultationBookingModal({
           <DialogHeader>
             <DialogTitle>Recharge Wallet</DialogTitle>
               <DialogDescription>
-                Recharge karke hi video consultation book karein. Charge booking par nahi, call start par hoga.
+                Razorpay checkout me UPI, card, ya net banking se secure payment karein. Charge booking par nahi, call start par hoga.
               </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
@@ -390,16 +386,6 @@ export function ConsultationBookingModal({
                 min="1"
                 value={rechargeAmount}
                 onChange={(event) => onRechargeAmountChange(event.target.value)}
-                className="h-12 rounded-xl border-[#dbe8e5]"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="landing_wallet_reference">Payment Reference</Label>
-              <Input
-                id="landing_wallet_reference"
-                value={rechargeReference}
-                onChange={(event) => onRechargeReferenceChange(event.target.value)}
-                placeholder="Enter payment reference id"
                 className="h-12 rounded-xl border-[#dbe8e5]"
               />
             </div>

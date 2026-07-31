@@ -98,7 +98,13 @@ export function useAppointmentBooking(
             doctor.video_rate_per_minute == null
               ? 0
               : Number(doctor.video_rate_per_minute),
-          isVideoEnabled: Number(doctor.is_video_enabled ?? 0) === 1,
+          isDoctor:
+            String(doctor.role_name || "").trim().toLowerCase() === "doctor" ||
+            Number(doctor.is_doctor ?? 0) === 1,
+          isVideoEnabled:
+            (String(doctor.role_name || "").trim().toLowerCase() === "doctor" ||
+              Number(doctor.is_doctor ?? 0) === 1) &&
+            Number(doctor.is_video_enabled ?? 0) === 1,
         })));
       } catch (error) {
         toast({
@@ -237,7 +243,9 @@ export function useAppointmentBooking(
   const isIndependentDoctor =
     String(selectedDoctorInfo?.doctorType || "").toLowerCase() ===
     "independent_doctor";
-  const isVideoEnabled = selectedDoctorInfo?.isVideoEnabled === true;
+  const isVideoEnabled =
+    selectedDoctorInfo?.isDoctor === true &&
+    selectedDoctorInfo?.isVideoEnabled === true;
 
   useEffect(() => {
     if (!open || !selectedDoctorInfo) return;

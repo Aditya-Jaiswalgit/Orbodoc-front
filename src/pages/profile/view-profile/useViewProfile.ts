@@ -221,7 +221,7 @@ export function useViewProfile() {
     if (!isTenDigitPhone(formData.phone)) {
       errors.phone = TEN_DIGIT_PHONE_MESSAGE;
     }
-    if (!isOptionalTenDigitPhone(formData.emergency_contact)) {
+    if (isPatientRole && !isOptionalTenDigitPhone(formData.emergency_contact)) {
       errors.emergency_contact = TEN_DIGIT_PHONE_MESSAGE;
     }
     if ((isPatientRole || isIndependentDoctor) && !formData.country.trim()) errors.country = "Country is required.";
@@ -233,17 +233,24 @@ export function useViewProfile() {
     const experience = Number(formData.experience_years || 0);
     if (isProfessionalRole && (!Number.isFinite(experience) || experience < 0 || experience > 60)) errors.experience_years = "Experience must be between 0 and 60 years.";
     if (isDoctorRole && Number(formData.consultation_fee || 0) < 0) errors.consultation_fee = "Consultation fee cannot be negative.";
-    if (formData.available_days.trim()) {
+    if (isProfessionalRole && formData.available_days.trim()) {
       const validDays = new Set(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
       if (formData.available_days.split(",").map((day) => day.trim()).some((day) => !validDays.has(day))) errors.available_days = "Use only Mon, Tue, Wed, Thu, Fri, Sat or Sun.";
     }
     if (isIndependentDoctor && !formData.available_from) errors.available_from = "Available from time is required.";
     if (isIndependentDoctor && !formData.available_to) errors.available_to = "Available to time is required.";
-    if (formData.available_from && formData.available_to && formData.available_from >= formData.available_to) {
+    if (isIndependentDoctor && formData.available_from && formData.available_to && formData.available_from >= formData.available_to) {
       errors.available_to = "Available to time must be later than available from time.";
     }
     setFieldErrors(errors);
-    if (Object.keys(errors).length) return;
+    if (Object.keys(errors).length) {
+      toast({
+        title: "Check profile details",
+        description: Object.values(errors)[0] || "Please correct the highlighted field.",
+        variant: "destructive",
+      });
+      return;
+    }
     const token = getAuthToken();
     if (!token) {
       toast({ title: "Error", description: "No authentication token found", variant: "destructive" });
@@ -253,6 +260,7 @@ export function useViewProfile() {
     try {
       await saveProfileData(token, formData, {
         isDoctorRole,
+        isIndependentDoctor,
         isProfessionalRole,
         isPatientRole,
       });

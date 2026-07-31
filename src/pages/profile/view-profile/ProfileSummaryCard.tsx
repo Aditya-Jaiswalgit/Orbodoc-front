@@ -3,14 +3,17 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Award, Briefcase, Building2, Calendar, Clock, GraduationCap, IndianRupee, Loader2, Mail, MapPin, Phone, Stethoscope, Video } from "lucide-react";
+import { Activity, AlertTriangle, Award, BadgeCheck, Briefcase, Building2, Calendar, Clock, Droplets, GraduationCap, Hash, HeartPulse, IndianRupee, Loader2, Mail, MapPin, Phone, ShieldCheck, Stethoscope, UserRound, Video } from "lucide-react";
 import type { ProfileData } from "./types";
-import { formatDate, getInitials, getRoleDisplayName } from "./utils";
+import { formatAvailableDays, formatDate, getInitials, getRoleDisplayName } from "./utils";
 
 interface ProfileSummaryCardProps {
   avatarSrc: string;
   canManageVideoCalling: boolean;
+  isDoctorRole: boolean;
   isIndependentDoctor: boolean;
+  isPatientRole: boolean;
+  isProfessionalRole: boolean;
   isUpdatingVideoCalling: boolean;
   profileData: ProfileData;
   onVideoCallingChange: (enabled: boolean) => void;
@@ -31,6 +34,19 @@ export function ProfileSummaryCard(props: ProfileSummaryCardProps) {
     const period = hour < 12 ? "AM" : "PM";
     return `${String(hour % 12 || 12).padStart(2, "0")}:${minute} ${period}`;
   };
+  const formatFullDate = (value?: string | null) => {
+    if (!value) return "Not provided";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+  const location = [profileData.city, profileData.state, profileData.country]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <Card className="profile-summary-card relative overflow-hidden border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/70 shadow-[0_18px_50px_-28px_rgba(13,148,136,0.45)]">
@@ -123,23 +139,70 @@ export function ProfileSummaryCard(props: ProfileSummaryCardProps) {
             </p> : null}
           </div>
 
-          {props.isIndependentDoctor ? (
+          {props.isProfessionalRole ? (
             <>
               <Separator className="my-4" />
+              <SectionTitle icon={Stethoscope} title="Professional Information" />
               <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 lg:grid-cols-4">
-                <Detail icon={Stethoscope} label="Specialization" value={profileData.specialization} />
-                <Detail icon={GraduationCap} label="Qualification" value={profileData.qualification} />
-                <Detail icon={Award} label="Registration No." value={profileData.registration_number} />
-                <Detail icon={Briefcase} label="Experience" value={Number(profileData.experience_years) > 0 ? `${profileData.experience_years} years` : null} />
-                <Detail icon={IndianRupee} label="Consultation Fee" value={Number(profileData.consultation_fee) > 0 ? `Rs ${profileData.consultation_fee}` : null} />
-                <Detail icon={MapPin} label="Location" value={[profileData.city, profileData.state, profileData.country].filter(Boolean).join(", ")} />
-                <Detail icon={Calendar} label="Available Days" value={profileData.available_days} />
-                <Detail icon={Clock} label="Available Time" value={hasAvailableTime ? `${formatTime(availableFrom)} - ${formatTime(availableTo)}` : null} />
+                <Detail icon={Briefcase} label="Department" value={profileData.department || "Not provided"} />
+                <Detail icon={Stethoscope} label="Specialization" value={profileData.specialization || "Not provided"} />
+                <Detail icon={GraduationCap} label="Qualification" value={profileData.qualification || "Not provided"} />
+                <Detail icon={Award} label="Registration No." value={profileData.registration_number || "Not provided"} />
+                <Detail icon={Briefcase} label="Experience" value={profileData.experience_years !== null && profileData.experience_years !== undefined ? `${profileData.experience_years} years` : "Not provided"} />
+                {props.isDoctorRole ? <Detail icon={IndianRupee} label="Consultation Fee" value={`Rs ${Number(profileData.consultation_fee || 0).toFixed(2)}`} /> : null}
+                {profileData.video_rate_per_minute !== null && profileData.video_rate_per_minute !== undefined ? <Detail icon={Video} label="Video Rate / Minute" value={`Rs ${Number(profileData.video_rate_per_minute).toFixed(2)}`} /> : null}
+                <Detail icon={MapPin} label="Practice Location" value={location || "Not provided"} />
+                <Detail icon={Calendar} label="Available Days" value={profileData.available_days ? formatAvailableDays(profileData.available_days) : "Not provided"} />
+                <Detail icon={Clock} label="Available Time" value={hasAvailableTime ? `${formatTime(availableFrom)} - ${formatTime(availableTo)}` : "Not provided"} />
+                {profileData.doctor_type ? <Detail icon={UserRound} label="Doctor Type" value={String(profileData.doctor_type).replace(/_/g, " ")} /> : null}
+                {profileData.marketplace_status ? <Detail icon={BadgeCheck} label="Marketplace Status" value={String(profileData.marketplace_status).replace(/_/g, " ")} /> : null}
               </div>
             </>
           ) : null}
+
+          {props.isPatientRole ? (
+            <>
+              <Separator className="my-4" />
+              <SectionTitle icon={HeartPulse} title="Patient & Medical Information" />
+              <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 lg:grid-cols-4">
+                <Detail icon={UserRound} label="Gender" value={profileData.gender ? String(profileData.gender).replace(/_/g, " ") : "Not provided"} />
+                <Detail icon={Calendar} label="Date of Birth" value={formatFullDate(profileData.date_of_birth)} />
+                <Detail icon={Hash} label="Age" value={profileData.age !== null && profileData.age !== undefined ? `${profileData.age} years` : "Not provided"} />
+                <Detail icon={Droplets} label="Blood Group" value={profileData.blood_group || "Not provided"} />
+                <Detail icon={AlertTriangle} label="Allergies" value={profileData.allergies || "None reported"} />
+                <Detail icon={Activity} label="Chronic Conditions" value={profileData.chronic_conditions || "None reported"} />
+                <Detail icon={HeartPulse} label="Medical History" value={profileData.medical_history || "None reported"} />
+                <Detail icon={Stethoscope} label="Current Medications" value={profileData.current_medications || "None reported"} />
+                <Detail icon={UserRound} label="Emergency Contact" value={profileData.emergency_contact_name || "Not provided"} />
+                <Detail icon={Phone} label="Emergency Phone" value={profileData.emergency_contact || "Not provided"} />
+                <Detail icon={ShieldCheck} label="Relation" value={profileData.emergency_relation || "Not provided"} />
+                {profileData.patient_master_id ? <Detail icon={Hash} label="Patient Master ID" value={profileData.patient_master_id} /> : null}
+              </div>
+            </>
+          ) : null}
+
+          <Separator className="my-4" />
+          <SectionTitle icon={ShieldCheck} title="Account Information" />
+          <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 lg:grid-cols-4">
+            <Detail icon={Building2} label="Clinic" value={profileData.clinic_name || "Not assigned"} />
+            <Detail icon={BadgeCheck} label="Verification" value={profileData.is_verified ? "Verified" : "Not verified"} />
+            {typeof profileData.is_active === "boolean" ? <Detail icon={Activity} label="Account Status" value={profileData.is_active ? "Active" : "Inactive"} /> : null}
+            <Detail icon={Calendar} label="Joined On" value={formatFullDate(profileData.created_at)} />
+            <Detail icon={Clock} label="Last Login" value={profileData.last_login_at ? new Date(profileData.last_login_at).toLocaleString("en-IN") : "Not available"} />
+          </div>
       </CardContent>
     </Card>
+  );
+}
+
+function SectionTitle({ icon: Icon, title }: { icon: typeof Stethoscope; title: string }) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <span className="inline-flex rounded-lg bg-teal-100 p-2 text-teal-700">
+        <Icon className="h-4 w-4" />
+      </span>
+      <h3 className="font-semibold text-slate-900">{title}</h3>
+    </div>
   );
 }
 
@@ -153,7 +216,7 @@ function Detail({ icon: Icon, label, value }: { icon: typeof Stethoscope; label:
         </span>
         {label}
       </p>
-      <p className="mt-1 truncate font-medium" title={String(value)}>
+      <p className="mt-1 break-words font-medium" title={String(value)}>
         {value}
       </p>
     </div>

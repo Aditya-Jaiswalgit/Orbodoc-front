@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_ROOT } from "@/config/api";
 import { cn } from "@/lib/utils";
+import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
 import { getVideoCallSocket } from "@/services/video-call/socket";
 import { toast } from "sonner";
 
@@ -191,7 +192,6 @@ export default function VideoCallRoomPage() {
   const [walletBalance, setWalletBalance] = useState(0);
   const [rechargeDialogOpen, setRechargeDialogOpen] = useState(false);
   const [rechargeAmount, setRechargeAmount] = useState("500");
-  const [rechargeReference, setRechargeReference] = useState("");
   const [walletSaving, setWalletSaving] = useState(false);
   const [currentPrescription, setCurrentPrescription] =
     useState<PrescriptionPayload | null>(null);
@@ -527,31 +527,24 @@ export default function VideoCallRoomPage() {
   const handleWalletRecharge = useCallback(async () => {
     try {
       setWalletSaving(true);
-      const response = await fetch(`${API_ROOT}/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+      await startPatientWalletRecharge({
+        amount: Number(rechargeAmount),
+        token,
+        patientName: user?.full_name,
+        patientEmail: user?.email,
+        patientPhone: user?.phone,
+        onSuccess: async () => {
+          toast.success("Wallet recharged successfully");
+          setRechargeDialogOpen(false);
+          await fetchWalletBalance();
         },
-        body: JSON.stringify({
-          amount: Number(rechargeAmount),
-          paymentGatewayRef: rechargeReference,
-        }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "Wallet recharge failed");
-      }
-      toast.success("Wallet recharged successfully");
-      setRechargeReference("");
-      setRechargeDialogOpen(false);
-      await fetchWalletBalance();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Wallet recharge failed");
     } finally {
       setWalletSaving(false);
     }
-  }, [fetchWalletBalance, rechargeAmount, rechargeReference, token]);
+  }, [fetchWalletBalance, rechargeAmount, token, user]);
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -912,11 +905,6 @@ export default function VideoCallRoomPage() {
         quantity: Number(item.quantity || 0),
       }))
       .filter((item) => item.medicine_name);
-
-    if (!validItems.length) {
-      toast.error("At least one medicine item is required");
-      return;
-    }
 
     const payload = {
       appointment_id: String(appointment.id),
@@ -1634,7 +1622,7 @@ export default function VideoCallRoomPage() {
             <DialogHeader>
               <DialogTitle>Recharge Wallet</DialogTitle>
               <DialogDescription>
-                Wallet top-up karein taaki call ke dauran billing continue rahe.
+                Razorpay se secure wallet top-up karein taaki call ke dauran billing continue rahe.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -1646,15 +1634,6 @@ export default function VideoCallRoomPage() {
                   min="1"
                   value={rechargeAmount}
                   onChange={(event) => setRechargeAmount(event.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="call_recharge_reference">Payment Reference</Label>
-                <Input
-                  id="call_recharge_reference"
-                  value={rechargeReference}
-                  onChange={(event) => setRechargeReference(event.target.value)}
-                  placeholder="Enter UPI/Card/Net Banking reference"
                 />
               </div>
               <div className="flex justify-end gap-2">

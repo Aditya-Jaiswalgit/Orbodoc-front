@@ -50,6 +50,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -194,6 +195,10 @@ const clinicColumnOptions: Array<{
 ];
 
 const clinicTimeOptions = createTimeOptions();
+const CLINIC_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+const toClinicApiTime = (value: string) =>
+  value ? `${value}:00` : null;
 
 const ClinicViewField = ({
   label,
@@ -353,8 +358,16 @@ const editClinicFormSchema = z.object({
     .string()
     .trim()
     .max(50, { message: "Available days must be less than 50 characters" }),
-  available_from: z.string(),
-  available_to: z.string(),
+  available_from: z
+    .string()
+    .refine((value) => !value || CLINIC_TIME_PATTERN.test(value), {
+      message: "Select a valid opening time",
+    }),
+  available_to: z
+    .string()
+    .refine((value) => !value || CLINIC_TIME_PATTERN.test(value), {
+      message: "Select a valid closing time",
+    }),
   logo_url: z.string().trim().optional(),
 }).refine(
   (values) =>
@@ -2142,8 +2155,9 @@ export default function Clinics() {
           website: data.website.trim() || null,
           license_number: data.license_number.trim() || null,
           available_days: data.available_days.trim() || null,
-          available_from: data.available_from || null,
-          available_to: data.available_to || null,
+          // The UI displays 12-hour labels, while MySQL TIME uses 24-hour HH:mm:ss.
+          available_from: toClinicApiTime(data.available_from),
+          available_to: toClinicApiTime(data.available_to),
         }),
       });
 
@@ -2953,9 +2967,9 @@ export default function Clinics() {
         open={isAddClinicAdminOpen}
         onOpenChange={setIsAddClinicAdminOpen}
       >
-        <DialogContent className="max-h-[90vh] max-w-2xl gap-3 overflow-y-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:p-5">
-          <DialogHeader>
-            <DialogTitle className="text-xl flex items-center gap-2">
+        <DialogContent className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:h-auto sm:max-h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
+            <DialogTitle className="flex items-start gap-2 break-words pr-1 text-lg leading-6 sm:text-xl">
               <UserCog className="w-5 h-5" />
               Add Clinic Admin for {selectedClinic?.name}
             </DialogTitle>
@@ -2969,9 +2983,10 @@ export default function Clinics() {
             <form
               onSubmit={addAdminForm.handleSubmit(handleSubmitClinicAdmin)}
               noValidate
-              className="space-y-4"
+              className="flex min-h-0 flex-1 flex-col"
               autoComplete="off"
             >
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-white px-4 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-6 sm:py-6">
               <div className="space-y-3">
                 <h3 className="font-semibold text-foreground">
                   Admin Information
@@ -3100,12 +3115,14 @@ export default function Clinics() {
                   <span>{selectedClinic?.address}</span>
                 </div>
               </div>
+              </div>
 
               {/* Submit Buttons */}
-              <div className="flex justify-end gap-3 pt-1">
+              <div className="grid shrink-0 grid-cols-[minmax(0,.75fr)_minmax(0,1.85fr)] gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:flex sm:justify-end sm:gap-3 sm:px-6 sm:py-4">
                 <Button
                   type="button"
                   variant="outline"
+                  className="h-11 w-full sm:w-auto sm:min-w-28"
                   onClick={() => {
                     setIsAddClinicAdminOpen(false);
                     setSelectedClinic(null);
@@ -3115,7 +3132,7 @@ export default function Clinics() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" className="h-11 w-full bg-teal-600 text-white hover:bg-teal-700 sm:w-auto sm:min-w-48" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -3358,16 +3375,17 @@ export default function Clinics() {
                 />
               </div>
 
-              <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-background pt-4 sm:flex-row sm:justify-end sm:gap-3">
+              <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-background pt-4 sm:flex sm:justify-end sm:gap-3">
                 <Button
                   type="button"
                   variant="outline"
+                  className="w-full sm:w-auto sm:min-w-28"
                   onClick={() => setIsCreateClinicOpen(false)}
                   disabled={isSubmitting}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" className="w-full sm:w-auto sm:min-w-28" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   ) : (
@@ -3697,6 +3715,11 @@ export default function Clinics() {
                           placeholder="Select opening time"
                         />
                       </FormControl>
+                      {field.value && (
+                        <FormDescription>
+                          API time: {toClinicApiTime(field.value)} (24-hour format)
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -3716,6 +3739,11 @@ export default function Clinics() {
                           placeholder="Select closing time"
                         />
                       </FormControl>
+                      {field.value && (
+                        <FormDescription>
+                          API time: {toClinicApiTime(field.value)} (24-hour format)
+                        </FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -3757,18 +3785,24 @@ export default function Clinics() {
 
       {/* View Clinic Admins Dialog */}
       <Dialog open={isViewAdminsOpen} onOpenChange={setIsViewAdminsOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-xl flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Clinic Admins - {selectedClinic?.name}
-            </DialogTitle>
-            <DialogDescription>
-              Manage administrators for this clinic
-            </DialogDescription>
+        <DialogContent className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:h-auto sm:max-h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-4xl">
+          <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white shadow-sm">
+                <Users className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="break-words text-lg leading-6 text-slate-950 sm:text-xl">
+                  Clinic Admins<span className="text-slate-500"> — {selectedClinic?.name}</span>
+                </DialogTitle>
+                <DialogDescription className="mt-1 text-sm">
+                  Manage administrators for this clinic
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/70 px-4 py-4 sm:px-6 sm:py-5">
             <div className="flex justify-end">
               <Button
                 onClick={() => {
@@ -3776,6 +3810,7 @@ export default function Clinics() {
                   handleAddClinicAdmin(selectedClinic!);
                 }}
                 size="sm"
+                className="w-full bg-teal-600 text-white hover:bg-teal-700 sm:w-auto"
               >
                 <Plus className="w-4 h-4 mr-2" />
                 Add New Admin
@@ -3786,8 +3821,9 @@ export default function Clinics() {
               <div className="flex justify-center py-8">
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
               </div>
-            ) : (
-              <div className="rounded-lg border overflow-hidden">
+            ) : clinicAdmins.length > 0 ? (
+              <>
+              <div className="hidden overflow-x-auto rounded-lg border bg-white sm:block">
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/50">
@@ -3856,12 +3892,77 @@ export default function Clinics() {
                   </TableBody>
                 </Table>
               </div>
-            )}
+              <div className="space-y-3 sm:hidden">
+                {clinicAdmins.map((admin) => (
+                  <div key={admin.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex min-w-0 items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+                          <User className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold text-slate-900">{admin.full_name}</p>
+                          <Badge
+                            variant={admin.is_active ? "default" : "secondary"}
+                            className={cn(
+                              "mt-1",
+                              admin.is_active
+                                ? "bg-green-100 text-green-700 hover:bg-green-100"
+                                : "bg-gray-100 text-gray-600 hover:bg-gray-100",
+                            )}
+                          >
+                            {admin.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
 
-            {clinicAdmins.length === 0 && !isLoadingAdmins && (
-              <div className="text-center py-8">
-                <User className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
-                <p className="text-muted-foreground">
+                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 text-sm">
+                      <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2">
+                        <span className="text-slate-500">Email</span>
+                        <span className="break-all text-slate-800">{admin.email || "—"}</span>
+                      </div>
+                      <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2">
+                        <span className="text-slate-500">Phone</span>
+                        <span className="break-words text-slate-800">{admin.phone || "—"}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIsViewAdminsOpen(false);
+                          handleEditClinicAdmin(admin);
+                        }}
+                      >
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="border-red-200 text-destructive hover:bg-red-50 hover:text-destructive"
+                        onClick={() => {
+                          setSelectedClinicAdmin(admin);
+                          setIsDeleteConfirmOpen(true);
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              </>
+            ) : (
+              <div className="rounded-xl border border-dashed bg-white py-10 text-center">
+                <User className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
+                <p className="px-4 text-sm text-muted-foreground">
                   No clinic admins found for this clinic
                 </p>
               </div>

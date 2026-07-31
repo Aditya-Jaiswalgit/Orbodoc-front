@@ -2,7 +2,7 @@ import { ReactNode, createContext, useContext, useEffect, useRef, useState } fro
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sidebar } from "./Sidebar";
-import { ArrowLeft, CalendarDays, ChevronDown, Crown, KeyRound, Loader2, LogOut, Menu, Plus, Sparkles, UserRound, Video, WalletCards } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, ChevronDown, CreditCard, Crown, IndianRupee, KeyRound, Landmark, Loader2, LogOut, Menu, Plus, ShieldCheck, Smartphone, Sparkles, UserRound, Video, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import { API_ROOT } from "@/config/api";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { normalizeAppRole } from "@/constants/roles";
+import { startPatientWalletRecharge, type WalletRechargePaymentMethod } from "@/lib/patientWalletRecharge";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -74,6 +75,18 @@ const formatWalletBalance = (value: number) =>
     maximumFractionDigits: 0,
   }).format(Number.isFinite(value) ? value : 0);
 
+const walletPaymentMethods: Array<{
+  value: WalletRechargePaymentMethod;
+  label: string;
+  description: string;
+  icon: typeof Smartphone;
+}> = [
+  { value: "upi", label: "UPI", description: "Any UPI app", icon: Smartphone },
+  { value: "card", label: "Card", description: "Credit or debit", icon: CreditCard },
+  { value: "netbanking", label: "Net banking", description: "All major banks", icon: Landmark },
+  { value: "wallet", label: "Mobile wallet", description: "Supported wallets", icon: WalletCards },
+];
+
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const insideDashboardShell = useContext(DashboardShellContext);
 
@@ -113,9 +126,9 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   const [isWalletLoading, setIsWalletLoading] = useState(false);
   const [isWalletDialogOpen, setIsWalletDialogOpen] = useState(false);
   const [walletRechargeAmount, setWalletRechargeAmount] = useState("500");
-  const [walletPaymentReference, setWalletPaymentReference] = useState("");
   const [walletAmountTouched, setWalletAmountTouched] = useState(false);
-  const [walletReferenceTouched, setWalletReferenceTouched] = useState(false);
+  const [walletPaymentMethod, setWalletPaymentMethod] =
+    useState<WalletRechargePaymentMethod>("upi");
   const [isWalletRecharging, setIsWalletRecharging] = useState(false);
   const objectUrlRef = useRef<string>("");
   const navigate = useNavigate();
@@ -396,9 +409,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
 
   const handleWalletRecharge = async () => {
     const amount = Number(walletRechargeAmount);
-    const paymentReference = walletPaymentReference.trim();
     setWalletAmountTouched(true);
-    setWalletReferenceTouched(true);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast({
         title: "Enter a valid amount",
@@ -407,44 +418,43 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       });
       return;
     }
-    if (!paymentReference) {
+
+    const token = getAuthToken();
+    if (!token) {
       toast({
-        title: "Payment reference required",
-        description: "Enter your UPI or transaction reference number.",
+        title: "Login required",
+        description: "Please login again to recharge your wallet.",
         variant: "destructive",
       });
       return;
     }
 
     setIsWalletRecharging(true);
+    setIsWalletDialogOpen(false);
     try {
-      const token = getAuthToken();
-      const response = await fetch(`${API_ROOT}/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+      await startPatientWalletRecharge({
+        amount,
+        paymentMethod: walletPaymentMethod,
+        token,
+        patientName: user?.full_name,
+        patientEmail: (user as { email?: string | null } | null)?.email,
+        patientPhone:
+          (user as { phone?: string | null; mobile?: string | null } | null)
+            ?.phone ||
+          (user as { phone?: string | null; mobile?: string | null } | null)
+            ?.mobile,
+        onSuccess: async ({ balance }) => {
+          setWalletBalance(balance);
+          setWalletAmountTouched(false);
+          setIsWalletDialogOpen(false);
+          toast({
+            title: "Wallet recharged",
+            description: `${formatWalletBalance(amount)} added successfully.`,
+          });
         },
-        body: JSON.stringify({
-          amount,
-          paymentGatewayRef: paymentReference,
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(result?.message || "Wallet recharge failed");
-      }
-
-      setWalletBalance(Number(result?.data?.balance || walletBalance + amount));
-      setWalletPaymentReference("");
-      setWalletAmountTouched(false);
-      setWalletReferenceTouched(false);
-      setIsWalletDialogOpen(false);
-      toast({
-        title: "Wallet recharged",
-        description: `${formatWalletBalance(amount)} added successfully.`,
       });
     } catch (error) {
+      setIsWalletDialogOpen(true);
       toast({
         title: "Recharge failed",
         description:
@@ -472,10 +482,6 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
         Number(walletRechargeAmount) <= 0
       ? "Enter an amount greater than zero."
       : "";
-  const walletReferenceError = !walletPaymentReference.trim()
-    ? "UPI or transaction reference is required."
-    : "";
-
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
   }
@@ -692,45 +698,30 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                 setIsWalletDialogOpen(open);
                 if (!open) {
                   setWalletAmountTouched(false);
-                  setWalletReferenceTouched(false);
                 }
               }
             }}
           >
-            <DialogContent className="max-w-md gap-0 overflow-hidden border-0 p-0 shadow-2xl">
-              <DialogHeader className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 px-6 pb-7 pt-6 text-left text-white">
-                <div
-                  aria-hidden="true"
-                  className="absolute -right-12 -top-16 h-40 w-40 rounded-full bg-white/15 blur-2xl"
-                />
-                <div className="relative mb-4 flex items-center justify-between">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 shadow-lg ring-1 ring-white/25 backdrop-blur-sm">
-                    <WalletCards className="h-6 w-6" />
+            <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-lg gap-0 overflow-y-auto border border-border p-0 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <DialogHeader className="border-b bg-background px-4 pb-4 pt-5 text-left sm:px-6 sm:pb-5 sm:pt-6">
+                <div className="mb-4 flex items-center justify-between gap-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-100 dark:bg-teal-950/40 dark:text-teal-300 dark:ring-teal-900">
+                    <WalletCards className="h-5 w-5" />
                   </div>
-                  <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/20">
-                    <Sparkles className="mr-1.5 h-3 w-3" />
-                    Secure recharge
-                  </Badge>
+                  <div className="text-right">
+                    <p className="text-xs font-medium text-muted-foreground">Available balance</p>
+                    <p className="text-xl font-bold text-foreground">{formatWalletBalance(walletBalance)}</p>
+                  </div>
                 </div>
-                <DialogTitle className="relative text-2xl font-bold text-white">
-                  Recharge Wallet
-                </DialogTitle>
-                <DialogDescription className="relative mt-1 text-emerald-50/90">
-                  Add balance for seamless video consultations.
+                <DialogTitle className="text-xl font-bold">Recharge wallet</DialogTitle>
+                <DialogDescription className="mt-1">
+                  Choose an amount and your preferred payment method.
                 </DialogDescription>
-                <div className="relative mt-5 rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
-                  <p className="text-xs font-medium uppercase tracking-wider text-emerald-100">
-                    Available balance
-                  </p>
-                  <p className="mt-1 text-3xl font-bold tracking-tight">
-                    {formatWalletBalance(walletBalance)}
-                  </p>
-                </div>
               </DialogHeader>
 
               <form
                 noValidate
-                className="space-y-5 bg-background p-6"
+                className="space-y-5 bg-background p-4 sm:p-6"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void handleWalletRecharge();
@@ -744,9 +735,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                     </span>
                   </Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
-                      ₹
-                    </span>
+                    <IndianRupee className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="header_wallet_amount"
                       type="number"
@@ -802,7 +791,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                       {walletAmountError}
                     </p>
                   ) : null}
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
                     {[500, 1000, 2000, 5000].map((amount) => (
                       <Button
                         key={amount}
@@ -819,61 +808,52 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                           setWalletAmountTouched(true);
                         }}
                       >
-                        ₹{amount}
+                        Rs {amount.toLocaleString("en-IN")}
                       </Button>
                     ))}
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="header_wallet_reference">
-                    UPI / Transaction reference{" "}
-                    <span className="text-destructive" aria-hidden="true">
-                      *
-                    </span>
-                  </Label>
-                  <Input
-                    id="header_wallet_reference"
-                    value={walletPaymentReference}
-                    onChange={(event) =>
-                      setWalletPaymentReference(event.target.value)
-                    }
-                    onBlur={() => setWalletReferenceTouched(true)}
-                    aria-invalid={
-                      walletReferenceTouched && Boolean(walletReferenceError)
-                    }
-                    aria-describedby={
-                      walletReferenceTouched && walletReferenceError
-                        ? "header_wallet_reference_error"
-                        : "header_wallet_reference_help"
-                    }
-                    required
-                    className={`h-11 ${
-                      walletReferenceTouched && walletReferenceError
-                        ? "border-destructive focus-visible:ring-destructive"
-                        : ""
-                    }`}
-                    placeholder="Enter payment reference"
-                  />
-                  {walletReferenceTouched && walletReferenceError ? (
-                    <p
-                      id="header_wallet_reference_error"
-                      role="alert"
-                      className="text-xs font-medium text-destructive"
-                    >
-                      {walletReferenceError}
-                    </p>
-                  ) : (
-                    <p
-                      id="header_wallet_reference_help"
-                      className="text-xs text-muted-foreground"
-                    >
-                      Enter the reference received after completing your payment.
-                    </p>
-                  )}
-                </div>
+                <fieldset className="space-y-2.5">
+                  <legend className="text-sm font-medium text-foreground">Payment method</legend>
+                  <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+                    {walletPaymentMethods.map(({ value, label, description, icon: Icon }) => {
+                      const selected = walletPaymentMethod === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setWalletPaymentMethod(value)}
+                          className={`relative flex min-h-[74px] items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                            selected
+                              ? "border-teal-600 bg-teal-50 text-teal-950 ring-1 ring-teal-600 dark:bg-teal-950/35 dark:text-teal-50"
+                              : "border-border bg-background text-foreground hover:border-teal-300 hover:bg-muted/40"
+                          }`}
+                        >
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${selected ? "bg-teal-600 text-white" : "bg-muted text-muted-foreground"}`}>
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold">{label}</span>
+                            <span className="block text-xs text-muted-foreground">{description}</span>
+                          </span>
+                          {selected ? (
+                            <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-teal-600 text-white">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+                    <p>Razorpay securely processes the payment. Your wallet updates automatically after verification.</p>
+                  </div>
+                </fieldset>
 
-                <DialogFooter className="gap-2 pt-1 sm:justify-between">
+                <DialogFooter className="sticky bottom-0 -mx-4 border-t bg-background px-4 pb-1 pt-4 sm:-mx-6 sm:px-6 sm:justify-between">
                   <Button
                     type="button"
                     permissionIgnore
@@ -881,7 +861,6 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                     disabled={isWalletRecharging}
                     onClick={() => {
                       setWalletAmountTouched(false);
-                      setWalletReferenceTouched(false);
                       setIsWalletDialogOpen(false);
                     }}
                   >
@@ -891,7 +870,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                     type="submit"
                     permissionIgnore
                     disabled={isWalletRecharging}
-                    className="min-w-36 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700"
+                    className="min-w-36 bg-teal-700 text-white hover:bg-teal-800"
                   >
                     {isWalletRecharging ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

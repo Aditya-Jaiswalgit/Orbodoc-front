@@ -71,7 +71,9 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
   const isIndependentDoctor =
     String(props.selectedDoctorInfo?.doctorType || "").toLowerCase() ===
     "independent_doctor";
-  const isVideoEnabled = props.selectedDoctorInfo?.isVideoEnabled === true;
+  const isVideoEnabled =
+    props.selectedDoctorInfo?.isDoctor === true &&
+    props.selectedDoctorInfo?.isVideoEnabled === true;
   const showConsultationFee =
     Number(props.selectedDoctorInfo?.consultationFee || 0) > 0;
   const availableConsultationModes = isIndependentDoctor

@@ -38,7 +38,7 @@ export function PatientTable({
 
   return (
     <>
-      <PatientMobileCards patients={patients} formatDateOnly={formatDateOnly} onStatusChange={onStatusChange} {...actions} />
+      <PatientMobileCards patients={patients} columnVisibility={columnVisibility} formatDateOnly={formatDateOnly} onStatusChange={onStatusChange} {...actions} />
       <PatientDesktopTable
         patients={patients}
         columnVisibility={columnVisibility}

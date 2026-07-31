@@ -15,6 +15,7 @@ import { useClientPagination } from "@/hooks/useClientPagination";
 import { API_ROOT } from "@/config/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
 import type { Appointment } from "@/features/receptionist/book-appointment/types";
 
 type PaymentSession = {
@@ -75,7 +76,7 @@ const isActiveVideoStatus = (status?: string | null) => {
 export default function PatientVideoServicesPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [sessionsByAppointment, setSessionsByAppointment] = useState<Record<string, PaymentSession>>({});
   const [walletBalance, setWalletBalance] = useState(0);
@@ -88,7 +89,6 @@ export default function PatientVideoServicesPage() {
   const [paymentMethod, setPaymentMethod] = useState<"wallet" | "upi" | "card" | "net_banking">("wallet");
   const [paymentGatewayRef, setPaymentGatewayRef] = useState("");
   const [rechargeAmount, setRechargeAmount] = useState("500");
-  const [rechargeGatewayRef, setRechargeGatewayRef] = useState("");
   const [saving, setSaving] = useState(false);
 
   const videoAppointments = useMemo(
@@ -255,30 +255,43 @@ export default function PatientVideoServicesPage() {
   };
 
   const rechargeWallet = async () => {
+    const amount = Number(rechargeAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast({
+        title: "Invalid amount",
+        description: "Please enter a valid recharge amount.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!token) {
+      toast({
+        title: "Login required",
+        description: "Please login again to recharge your wallet.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       setSaving(true);
-      const response = await fetch(`${API_ROOT}/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+      await startPatientWalletRecharge({
+        amount,
+        token,
+        patientName: user?.full_name,
+        patientEmail: user?.email,
+        patientPhone: user?.phone,
+        onSuccess: async ({ balance }) => {
+          setWalletBalance(balance);
+          setRechargeOpen(false);
+          toast({
+            title: "Wallet recharged",
+            description: "Wallet balance updated successfully.",
+          });
+          await refreshAll();
         },
-        body: JSON.stringify({
-          amount: Number(rechargeAmount),
-          paymentGatewayRef: rechargeGatewayRef,
-        }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "Wallet recharge failed");
-      }
-      toast({
-        title: "Wallet recharged",
-        description: "Wallet balance updated successfully.",
-      });
-      setRechargeOpen(false);
-      setRechargeGatewayRef("");
-      await refreshAll();
     } catch (error) {
       toast({
         title: "Recharge failed",
@@ -578,8 +591,8 @@ export default function PatientVideoServicesPage() {
         <Dialog open={rechargeOpen} onOpenChange={setRechargeOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Recharge Wallet via UPI</DialogTitle>
-              <DialogDescription>Enter amount and your UPI transaction reference.</DialogDescription>
+              <DialogTitle>Recharge Wallet</DialogTitle>
+              <DialogDescription>Pay securely with Razorpay using UPI, card, or net banking.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
@@ -587,8 +600,10 @@ export default function PatientVideoServicesPage() {
                 <Input id="recharge_amount" type="number" min="1" value={rechargeAmount} onChange={(event) => setRechargeAmount(event.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="recharge_gateway_ref">UPI Reference</Label>
-                <Input id="recharge_gateway_ref" value={rechargeGatewayRef} onChange={(event) => setRechargeGatewayRef(event.target.value)} placeholder="Enter UPI transaction/reference id" />
+                <Label>Secure online payment</Label>
+                <p className="rounded-xl border bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                  Checkout me payment complete hote hi wallet automatically update ho jayega.
+                </p>
               </div>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setRechargeOpen(false)}>Cancel</Button>

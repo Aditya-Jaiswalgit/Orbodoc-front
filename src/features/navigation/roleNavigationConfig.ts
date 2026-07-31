@@ -141,6 +141,8 @@ const roleSimpleNav: Record<
     { label: "Patient Dashboard", href: roleDashboardPath.patient, icon: LayoutDashboard },
     { label: "Patients", href: "/patients", icon: Users, objectName: "patients" },
     { label: "Appointments", href: "/appointments", icon: Calendar, objectName: "appointments" },
+    { label: "Treatment Billing", href: "/billing/treatment", icon: CreditCard, objectName: "treatment_bills" },
+    { label: "Medicine Billing", href: "/billing/medicine", icon: CreditCard, objectName: "medicine_bills" },
     { label: "Video Services", href: "/patient/video-services", icon: Video, objectName: "video service" },
     { label: "Lab Tests", href: "/lab/tests", icon: TestTube, objectName: "lab_tests" },
     { label: "Notifications", href: "/admin/notifications", icon: Bell, objectName: "notifications" },

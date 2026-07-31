@@ -1335,7 +1335,6 @@ export function LandingVideo({
   consultationWalletLoading,
   consultationRechargeOpen,
   consultationRechargeAmount,
-  consultationRechargeReference,
   consultationRecharging,
   consultationPricingSummary,
   consultationHasInsufficientWallet,
@@ -1348,7 +1347,6 @@ export function LandingVideo({
   onConsultationSubmit,
   onConsultationRechargeOpenChange,
   onConsultationRechargeAmountChange,
-  onConsultationRechargeReferenceChange,
   onConsultationRecharge,
   onConsultationSuccessClose,
   onDoctorSearchQueryChange,
@@ -1394,7 +1392,6 @@ export function LandingVideo({
   consultationWalletLoading: boolean;
   consultationRechargeOpen: boolean;
   consultationRechargeAmount: string;
-  consultationRechargeReference: string;
   consultationRecharging: boolean;
   consultationPricingSummary: {
     mode: "per_minute" | "fixed_fee";
@@ -1419,7 +1416,6 @@ export function LandingVideo({
   onConsultationSubmit: () => void;
   onConsultationRechargeOpenChange: (open: boolean) => void;
   onConsultationRechargeAmountChange: (value: string) => void;
-  onConsultationRechargeReferenceChange: (value: string) => void;
   onConsultationRecharge: () => void;
   onConsultationSuccessClose: () => void;
   onDoctorSearchQueryChange: (value: string) => void;
@@ -1509,7 +1505,6 @@ export function LandingVideo({
         walletLoading={consultationWalletLoading}
         rechargeOpen={consultationRechargeOpen}
         rechargeAmount={consultationRechargeAmount}
-        rechargeReference={consultationRechargeReference}
         recharging={consultationRecharging}
         pricingSummary={consultationPricingSummary}
         hasInsufficientWallet={consultationHasInsufficientWallet}
@@ -1522,7 +1517,6 @@ export function LandingVideo({
         onSubmit={onConsultationSubmit}
         onRechargeOpenChange={onConsultationRechargeOpenChange}
         onRechargeAmountChange={onConsultationRechargeAmountChange}
-        onRechargeReferenceChange={onConsultationRechargeReferenceChange}
         onRecharge={onConsultationRecharge}
       />
       <Dialog open={consultationSuccess.open} onOpenChange={(open) => !open && onConsultationSuccessClose()}>

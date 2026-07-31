@@ -49,7 +49,8 @@ function Field({
           )
         }
         placeholder={placeholder}
-        className={inputClassName}
+        className={`${inputClassName} ${error ? "border-red-500 focus:border-red-500 focus:ring-red-100" : ""}`}
+        aria-invalid={Boolean(error)}
         required={required}
       />
       {error && <p className="mt-1 text-[12px] text-red-500">{error}</p>}

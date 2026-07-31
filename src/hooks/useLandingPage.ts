@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { fallbackPricingPlans } from "@/constants/landing";
 import type { LandingDoctor } from "@/components/landing/doctorSearch";
-import { API_ROOT } from "@/config/api";
+import { API_ORIGIN, API_ROOT } from "@/config/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchCities, fetchStates } from "@/services/api/auth/signupService";
 import { apiRequest } from "@/services/api/client";
@@ -15,6 +15,10 @@ import type {
   SubscriptionPlansResponse,
 } from "@/types/landing";
 import { isTenDigitPhone, normalizePhoneInput } from "@/utils/phoneValidation";
+import {
+  startMarketplaceWalletRecharge,
+  startPatientWalletRecharge,
+} from "@/lib/patientWalletRecharge";
 
 const normalizeIndianMobileNumber = normalizePhoneInput;
 const isValidIndianMobileNumber = isTenDigitPhone;
@@ -73,7 +77,6 @@ export function useLandingPage() {
   const [consultationWalletLoading, setConsultationWalletLoading] = useState(false);
   const [consultationRechargeOpen, setConsultationRechargeOpen] = useState(false);
   const [consultationRechargeAmount, setConsultationRechargeAmount] = useState("500");
-  const [consultationRechargeReference, setConsultationRechargeReference] = useState("");
   const [consultationRecharging, setConsultationRecharging] = useState(false);
   const [consultationModalOpen, setConsultationModalOpen] = useState(false);
   const [selectedConsultationDoctor, setSelectedConsultationDoctor] = useState<LandingDoctor | null>(null);
@@ -109,6 +112,24 @@ export function useLandingPage() {
           ? consultationFee
           : Math.max(Math.round(videoRate * sessionDurationMinutes), 0);
     const reviewsCount = Number(doctor.reviews_count ?? 0);
+    const rawExperienceYears = doctor.experience_years ?? doctor.experienceYears;
+    const parsedExperienceYears = Number(rawExperienceYears);
+    const experienceYears =
+      rawExperienceYears !== null &&
+      rawExperienceYears !== undefined &&
+      rawExperienceYears !== "" &&
+      Number.isFinite(parsedExperienceYears) &&
+      parsedExperienceYears >= 0
+        ? parsedExperienceYears
+        : undefined;
+    const rawProfilePhoto = String(
+      doctor.profile_photo_url ?? doctor.profilePhotoUrl ?? "",
+    ).trim();
+    const profilePhotoUrl = rawProfilePhoto
+      ? /^(https?:\/\/|data:image\/|blob:)/i.test(rawProfilePhoto)
+        ? rawProfilePhoto
+        : `${API_ORIGIN}${rawProfilePhoto.startsWith("/") ? "" : "/"}${rawProfilePhoto}`
+      : "";
 
     return {
       id,
@@ -116,6 +137,9 @@ export function useLandingPage() {
       clinicName: String(doctor.clinic_name ?? doctor.clinicName ?? ""),
       fullName: String(doctor.full_name ?? doctor.name ?? "Doctor"),
       specialization: String(doctor.specialization ?? doctor.department ?? "General Physician"),
+      department: String(doctor.department ?? "").trim() || undefined,
+      qualification: String(doctor.qualification ?? "").trim() || undefined,
+      experienceYears,
       doctorType,
       consultationFee,
       videoRatePerMinute: videoRate,
@@ -126,6 +150,7 @@ export function useLandingPage() {
       pricingLabel: doctorType === "independent_doctor" ? "15 min video" : "consultation",
       supportsVideo: Number(doctor.is_video_enabled ?? 1) === 1,
       avatarColor: doctor.avatar_color ? String(doctor.avatar_color) : null,
+      profilePhotoUrl,
       city: String(doctor.city ?? "Online"),
     };
   };
@@ -641,7 +666,6 @@ export function useLandingPage() {
     consultationWalletLoading,
     consultationRechargeOpen,
     consultationRechargeAmount,
-    consultationRechargeReference,
     consultationRecharging,
     consultationPricingSummary,
     consultationHasInsufficientWallet,
@@ -663,7 +687,6 @@ export function useLandingPage() {
     setConsultationModalOpen,
     setConsultationRechargeOpen,
     setConsultationRechargeAmount,
-    setConsultationRechargeReference,
     closeConsultationSuccess: () =>
       setConsultationSuccess({
         open: false,
@@ -756,7 +779,6 @@ export function useLandingPage() {
       setConsultationLookupStatus("idle");
       setConsultationSlots([]);
       setConsultationRechargeOpen(false);
-      setConsultationRechargeReference("");
       setConsultationPreparedPassword(null);
       setConsultationForm((current) => ({
         ...current,
@@ -917,34 +939,33 @@ export function useLandingPage() {
           return toast.error("Valid recharge amount is required.");
         }
 
-        if (!consultationRechargeReference.trim()) {
-          return toast.error("Payment reference is required.");
-        }
-
         if (!isMarketplaceExistingPatientRecharge && (!token || !isPatientUser)) {
           return toast.error("Please login as patient to recharge wallet.");
         }
 
-        const response = await fetch(isMarketplaceExistingPatientRecharge ? `${API_ROOT}/doctors/marketplace/wallet/recharge` : `${API_ROOT}/wallet/recharge`, {
-          method: "POST",
-          headers: {
-            ...(isMarketplaceExistingPatientRecharge ? {} : { Authorization: `Bearer ${token}` }),
-            "Content-Type": "application/json",
+        const rechargeCustomer = {
+          amount: Number(consultationRechargeAmount),
+          patientName: consultationForm.fullName || user?.full_name,
+          patientEmail: user?.email,
+          patientPhone: normalizedPhone || user?.phone,
+          onSuccess: async ({ balance }: { balance: number }) => {
+            setConsultationWalletBalance(balance);
+            setConsultationRechargeOpen(false);
+            toast.success("Wallet recharged successfully.");
           },
-          body: JSON.stringify({
-            ...(isMarketplaceExistingPatientRecharge ? { phone: normalizedPhone } : {}),
-            amount: Number(consultationRechargeAmount),
-            paymentGatewayRef: consultationRechargeReference,
-          }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result?.success) {
-          throw new Error(result?.message || "Failed to recharge wallet");
+        };
+
+        if (isMarketplaceExistingPatientRecharge) {
+          await startMarketplaceWalletRecharge({
+            ...rechargeCustomer,
+            phone: normalizedPhone,
+          });
+        } else {
+          await startPatientWalletRecharge({
+            ...rechargeCustomer,
+            token: token as string,
+          });
         }
-        setConsultationWalletBalance(Number(result?.data?.balance || 0));
-        setConsultationRechargeOpen(false);
-        setConsultationRechargeReference("");
-        toast.success("Wallet recharged successfully.");
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Failed to recharge wallet");
       } finally {

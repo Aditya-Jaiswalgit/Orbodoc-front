@@ -13,6 +13,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { API_ROOT } from "@/config/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
 
 type MarketplaceDoctor = DoctorOption & {
   clinicId: string;
@@ -59,7 +60,6 @@ export default function PatientConsultationBookingPage() {
   const [walletBalance, setWalletBalance] = useState(0);
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [rechargeAmount, setRechargeAmount] = useState("500");
-  const [rechargeGatewayRef, setRechargeGatewayRef] = useState("");
   const [recharging, setRecharging] = useState(false);
 
   useEffect(() => {
@@ -359,34 +359,47 @@ export default function PatientConsultationBookingPage() {
   };
 
   const handleRechargeWallet = async () => {
+    const amount = Number(rechargeAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast({
+        title: "Invalid amount",
+        description: "Please enter a valid recharge amount.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!token) {
+      toast({
+        title: "Login required",
+        description: "Please login again to recharge your wallet.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       setRecharging(true);
-      const response = await fetch(`${API_ROOT}/wallet/recharge`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+      await startPatientWalletRecharge({
+        amount,
+        token,
+        patientName: user?.full_name,
+        patientEmail: user?.email,
+        patientPhone: user?.phone,
+        onSuccess: async ({ balance }) => {
+          setWalletBalance(balance);
+          setRechargeOpen(false);
+          toast({
+            title: "Wallet recharged",
+            description: "Wallet balance updated successfully.",
+          });
         },
-        body: JSON.stringify({
-          amount: Number(rechargeAmount),
-          paymentGatewayRef: rechargeGatewayRef,
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.message || "Failed to recharge wallet");
-      }
-      setWalletBalance(Number(result?.data?.balance || walletBalance));
-      setRechargeOpen(false);
-      setRechargeGatewayRef("");
-      toast({
-        title: "Wallet recharged",
-        description: "Wallet balance updated successfully.",
       });
     } catch (error) {
       toast({
         title: "Recharge failed",
-        description: error instanceof Error ? error.message : "Failed to recharge wallet",
+        description:
+          error instanceof Error ? error.message : "Failed to recharge wallet",
         variant: "destructive",
       });
     } finally {
@@ -516,13 +529,10 @@ export default function PatientConsultationBookingPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="recharge_reference">Payment Reference</Label>
-              <Input
-                id="recharge_reference"
-                value={rechargeGatewayRef}
-                onChange={(event) => setRechargeGatewayRef(event.target.value)}
-                placeholder="Enter UPI/Card/Net Banking reference id"
-              />
+              <Label>Secure online payment</Label>
+              <p className="rounded-xl border bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                Razorpay checkout khulega jahan aap UPI, card, ya net banking se payment complete kar sakte hain.
+              </p>
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setRechargeOpen(false)}>

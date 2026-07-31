@@ -123,8 +123,8 @@ export function AddPatientDialog({ open, onOpenChange, onSubmit, editData }: Add
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-none flex-col gap-0 overflow-hidden rounded-md border border-slate-200 border-t-4 border-t-teal-500 p-0 shadow-2xl sm:h-auto sm:max-h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-4xl">
+        <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 pr-12 text-left sm:px-6 sm:py-5 sm:pr-14">
           <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
             <User className="h-5 w-5 text-primary" />
             {editData ? "Edit Patient" : "Add New Patient"}
@@ -132,27 +132,30 @@ export function AddPatientDialog({ open, onOpenChange, onSubmit, editData }: Add
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6" noValidate>
-            <PersonalInfoSection dobInput={dobInput} form={form} setDobInput={setDobInput} />
-            <ContactInfoSection
-              citiesLoading={citiesLoading}
-              form={form}
-              handleCityChange={handleCityChange}
-              handleStateChange={handleStateChange}
-              indiaCities={indiaCities}
-              indiaStates={indiaStates}
-              selectedCityName={cityValue}
-              selectedCityId={String(selectedCityId)}
-              selectedStateName={stateValue}
-              selectedStateId={selectedStateId}
-              statesLoading={statesLoading}
-            />
-            <EmergencyContactSection form={form} />
-            <div className="flex justify-end gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6 sm:py-6">
+              <PersonalInfoSection dobInput={dobInput} form={form} setDobInput={setDobInput} />
+              <ContactInfoSection
+                citiesLoading={citiesLoading}
+                form={form}
+                handleCityChange={handleCityChange}
+                handleStateChange={handleStateChange}
+                indiaCities={indiaCities}
+                indiaStates={indiaStates}
+                selectedCityName={cityValue}
+                selectedCityId={String(selectedCityId)}
+                selectedStateName={stateValue}
+                selectedStateId={selectedStateId}
+                statesLoading={statesLoading}
+              />
+              <EmergencyContactSection form={form} />
+            </div>
+
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:flex sm:justify-end sm:gap-3 sm:px-6 sm:py-4">
+              <Button type="button" variant="outline" className="h-11 w-full sm:w-auto sm:min-w-28" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" className="h-11 w-full bg-teal-600 text-white hover:bg-teal-700 sm:w-auto sm:min-w-32" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : editData ? "Update Patient" : "Add Patient"}
               </Button>
             </div>

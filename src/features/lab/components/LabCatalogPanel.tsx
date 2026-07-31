@@ -363,32 +363,30 @@ export function LabCatalogPanel({
                 <div key={item.id} className="rounded-xl border bg-background p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="break-words font-semibold text-foreground">{item.test_name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{item.test_code || "No code"}</p>
+                      {visibleColumns.has("test_name") ? <p className="break-words font-semibold text-foreground">{item.test_name}</p> : null}
+                      {visibleColumns.has("test_code") ? <p className="mt-1 text-xs text-muted-foreground">{item.test_code || "No code"}</p> : null}
                     </div>
-                    <Badge variant={item.is_available ? "default" : "secondary"}>
+                    {visibleColumns.has("is_available") ? <Badge variant={item.is_available ? "default" : "secondary"}>
                       {item.is_available ? "Active" : "Inactive"}
-                    </Badge>
+                    </Badge> : null}
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    <div>
+                    {visibleColumns.has("price") ? <div>
                       <p className="text-xs text-muted-foreground">Test Price</p>
                       <p className="mt-1 font-medium">₹{Number(item.price || 0).toFixed(2)}</p>
-                    </div>
-                    <div>
+                    </div> : null}
+                    {visibleColumns.has("discount_price") ? <div>
                       <p className="text-xs text-muted-foreground">Discount Price</p>
                       <p className="mt-1 font-medium">₹{Number(item.discount_price || 0).toFixed(2)}</p>
-                    </div>
+                    </div> : null}
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {visibleColumns.has("home_collection_available") ? <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Badge variant={item.home_collection_available ? "default" : "outline"}>
                       Home collection: {item.home_collection_available ? "Yes" : "No"}
                     </Badge>
-                  </div>
-                  {item.description ? (
-                    <p className="mt-3 break-words text-sm leading-6 text-muted-foreground">{item.description}</p>
-                  ) : null}
-                  {canEdit ? (
+                  </div> : null}
+                  {visibleColumns.has("description") ? <p className="mt-3 break-words text-sm leading-6 text-muted-foreground">{item.description || "-"}</p> : null}
+                  {visibleColumns.has("actions") && canEdit ? (
                     <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => onEditItem(item)}>
                       <Edit className="mr-2 h-4 w-4" /> Edit test
                     </Button>

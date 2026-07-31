@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
-import { Activity, FileText, Pill, Stethoscope, Video } from "lucide-react";
+import { Activity, FileText, Heart, Pill, Stethoscope, Video } from "lucide-react";
 
-import { useAuth } from "@/contexts/AuthContext";
-import { useClinicBranding } from "@/components/layout/sidebar/useClinicBranding";
 import { cn } from "@/lib/utils";
 
 function SpinnerShell({
@@ -34,78 +32,32 @@ function SpinnerShell({
   );
 }
 
-function LogoBadge({
-  clinicLogoPreviewUrl,
-  clinicName,
+export function AppStartupLoader({
+  message = "Preparing your dashboard...",
 }: {
-  clinicLogoPreviewUrl: string;
-  clinicName: string;
-}) {
-  if (clinicLogoPreviewUrl) {
-    return (
-      <SpinnerShell className="h-24 w-24 shadow-lg shadow-primary/10" innerClassName="h-14 w-14">
-        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white">
-          <img
-            src={clinicLogoPreviewUrl}
-            alt={clinicName}
-            className="h-10 w-10 object-contain"
-          />
-        </div>
-      </SpinnerShell>
-    );
-  }
-
+  message?: string;
+} = {}) {
   return (
-    <SpinnerShell className="h-24 w-24 shadow-lg shadow-primary/10" innerClassName="h-14 w-14">
-      <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-primary/15 via-background to-primary/5">
-        <img
-          src="/gpt_image-removebg-preview.png"
-          alt="Clinic loading"
-          className="h-10 w-10 object-contain"
-        />
-      </div>
-    </SpinnerShell>
-  );
-}
-
-export function AppStartupLoader() {
-  const { user } = useAuth();
-  const roleName = String(
-    (user as { role?: string; roleName?: string; role_name?: string } | null)
-      ?.role ??
-      (user as { role?: string; roleName?: string; role_name?: string } | null)
-        ?.roleName ??
-      (user as { role?: string; roleName?: string; role_name?: string } | null)
-        ?.role_name ??
-      sessionStorage.getItem("role") ??
-      "",
-  )
-    .trim()
-    .toLowerCase();
-
-  const { clinicLogoPreviewUrl, clinicName } = useClinicBranding({
-    normalizedRole: roleName || "patient",
-    user: (user as Record<string, unknown> | null) ?? null,
-  });
-
-  return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 px-6">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.08),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.08),transparent_30%)]" />
-      <div className="relative flex w-full max-w-sm flex-col items-center text-center">
-        <LogoBadge
-          clinicLogoPreviewUrl={clinicLogoPreviewUrl}
-          clinicName={clinicName}
-        />
-        <h2 className="mt-6 text-xl font-semibold text-slate-900">
-          {roleName === "super_admin" ? "Clinic Management" : clinicName}
-        </h2>
-        <p className="mt-2 text-sm text-slate-500">
-          Preparing clinic dashboard...
-        </p>
-        <div className="mt-5 flex items-center gap-2 rounded-full border border-primary/10 bg-white/90 px-4 py-2 text-sm text-slate-600 shadow-sm">
-          <Stethoscope className="h-4 w-4 animate-pulse text-primary" />
-          <span>Loading secure workspace</span>
+    <div className="orbodoc-loading-overlay" role="status" aria-live="polite">
+      <div className="orbodoc-loading-shell">
+        <div className="orbodoc-loading-icon-wrap">
+          <div className="orbodoc-loading-orbit orbodoc-loading-orbit--outer" />
+          <div className="orbodoc-loading-orbit orbodoc-loading-orbit--inner" />
+          <div className="orbodoc-loading-icon-badge" />
+          <div
+            className="orbodoc-loading-icon-stack"
+            role="img"
+            aria-label="OrboDoc is loading"
+          >
+            <span className="orbodoc-loading-icon-layer orbodoc-loading-icon-layer--active">
+              <Heart className="orbodoc-loading-icon" />
+            </span>
+          </div>
         </div>
+        <div className="orbodoc-loading-progress" aria-hidden="true">
+          <div className="orbodoc-loading-progress-highlight" />
+        </div>
+        <p className="orbodoc-loading-text">{message}</p>
       </div>
     </div>
   );

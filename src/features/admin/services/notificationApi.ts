@@ -108,6 +108,12 @@ export async function markAllNotificationsAsRead() {
   });
 }
 
+export async function clearMyNotifications() {
+  return apiRequest<{ clearedCount: number }>("/notifications/clear", {
+    method: "DELETE",
+  });
+}
+
 export async function fetchNotificationSubscriptions(params?: { clinicId?: string | number }) {
   const clinicId = String(params?.clinicId ?? "").trim();
   const query = clinicId ? `?clinic_id=${encodeURIComponent(clinicId)}` : "";

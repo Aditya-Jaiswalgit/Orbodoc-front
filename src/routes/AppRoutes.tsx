@@ -22,6 +22,7 @@ import SignupPage from "@/pages/Signup";
 import SignInPage from "@/pages/SignIn";
 import PlanSelectPage from "@/pages/auth/PlanSelect";
 import ClinicRegisterPage from "@/pages/auth/ClinicRegister";
+import PaymentRegistrationPage from "@/pages/auth/PaymentRegistration";
 import AdminRegisterPage from "@/pages/auth/AdminRegister";
 import SoloDoctorRegisterPage from "@/pages/auth/SoloDoctorRegister";
 import PublicPatientRegisterPage from "@/pages/auth/PublicPatientRegister";
@@ -111,6 +112,7 @@ export const AppRoutes = () => (
     <Route path="/plans" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
     <Route path="/register/plan" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
     <Route path="/register/clinic" element={<PublicRoute><ClinicRegisterPage /></PublicRoute>} />
+    <Route path="/register/payment" element={<PublicRoute><PaymentRegistrationPage /></PublicRoute>} />
     <Route path="/register/admin" element={<PublicRoute><AdminRegisterPage /></PublicRoute>} />
     <Route path="/register/solo-doctor" element={<PublicRoute><SoloDoctorRegisterPage /></PublicRoute>} />
     <Route path="/register/patient" element={<PublicRoute><PublicPatientRegisterPage /></PublicRoute>} />

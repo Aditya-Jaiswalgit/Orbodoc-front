@@ -39,7 +39,7 @@ export const PatientDesktopTable = ({
           {columnVisibility.emergencyContactName && <TableHead>Emergency Name</TableHead>}
           {columnVisibility.registrationDate && <TableHead>Registered On</TableHead>}
           {columnVisibility.status && <TableHead>Status</TableHead>}
-          <TableHead className="w-[100px]">Actions</TableHead>
+          {columnVisibility.actions && <TableHead className="w-[100px]">Actions</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -64,9 +64,9 @@ export const PatientDesktopTable = ({
                 <PatientStatusToggle patient={patient} onStatusChange={onStatusChange} />
               </TableCell>
             )}
-            <TableCell>
+            {columnVisibility.actions && <TableCell>
               <PatientTableActions patient={patient} {...actions} />
-            </TableCell>
+            </TableCell>}
           </TableRow>
         ))}
       </TableBody>

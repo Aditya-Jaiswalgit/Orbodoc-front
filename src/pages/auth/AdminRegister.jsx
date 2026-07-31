@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { API_ROOT } from "@/config/api";
 import { toast } from "@/hooks/use-toast";
@@ -6,6 +6,9 @@ import { isTenDigitPhone, TEN_DIGIT_PHONE_MESSAGE } from "@/utils/phoneValidatio
 import { ShieldCheck, UserCog } from "lucide-react";
 import { AuthFonts } from "@/components/auth/AuthFonts";
 import { RegistrationLeftPanel } from "@/components/auth/RegistrationLeftPanel";
+import { useAuth } from "@/contexts/AuthContext";
+import { getDashboardPathByRole } from "@/features/navigation/roleNavigation";
+import { getRoleFromSession } from "@/utils/authSession";
 
 function getPasswordStrength(password) {
   let score = 0;
@@ -23,7 +26,9 @@ export default function AdminRegister() {
   const [searchParams] = useSearchParams();
   const clinicId = searchParams.get("clinic_id");
   const planId = searchParams.get("plan_id");
+  const billingCycle = searchParams.get("billing_cycle") || "monthly";
   const navigate = useNavigate();
+  const { loginStaff } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -33,6 +38,28 @@ export default function AdminRegister() {
     password: "",
     confirm_password: "",
   });
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("registration_admin_prefill");
+      if (!raw) return;
+      const prefill = JSON.parse(raw);
+      if (
+        String(prefill?.clinic_id || "") === String(clinicId || "") &&
+        String(prefill?.plan_id || "") === String(planId || "")
+      ) {
+        setForm({
+          full_name: String(prefill?.full_name || ""),
+          email: String(prefill?.email || ""),
+          phone: String(prefill?.phone || ""),
+          password: String(prefill?.password || ""),
+          confirm_password: String(prefill?.confirm_password || ""),
+        });
+      }
+    } catch {
+      return;
+    }
+  }, [clinicId, planId]);
 
   const strength = useMemo(() => getPasswordStrength(form.password), [form.password]);
 
@@ -60,6 +87,7 @@ export default function AdminRegister() {
         body: JSON.stringify({
           clinic_id: Number(clinicId),
           plan_id: Number(planId),
+          billing_cycle: billingCycle,
           full_name: form.full_name,
           email: form.email,
           phone: form.phone,
@@ -69,8 +97,10 @@ export default function AdminRegister() {
       const result = await response.json();
       if (!response.ok) throw new Error(result?.message || "Admin registration failed");
 
-      toast({ title: "Success", description: "Registration complete. Please login." });
-      navigate("/login");
+      sessionStorage.removeItem("registration_admin_prefill");
+      await loginStaff(form.email, form.password);
+      toast({ title: "Success", description: "Registration complete. Opening dashboard." });
+      navigate(getDashboardPathByRole(getRoleFromSession()), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Admin registration failed");
     } finally {
