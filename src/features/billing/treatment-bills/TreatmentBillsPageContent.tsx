@@ -1180,7 +1180,14 @@ export default function TreatmentBills() {
     const styles = Array.from(
       document.querySelectorAll('link[rel="stylesheet"], style'),
     )
-      .map((node) => node.outerHTML)
+      .map((node) => {
+        if (node instanceof HTMLLinkElement) {
+          const link = node.cloneNode(true) as HTMLLinkElement;
+          link.href = node.href;
+          return link.outerHTML;
+        }
+        return node.outerHTML;
+      })
       .join("");
 
     printWindow.document.write(`
@@ -1203,6 +1210,12 @@ export default function TreatmentBills() {
               min-height: auto !important;
               border: 0 !important;
               box-shadow: none !important;
+            }
+            #treatment-bill-invoice .invoice-mobile-items {
+              display: none !important;
+            }
+            #treatment-bill-invoice .invoice-table-items {
+              display: block !important;
             }
             #treatment-bill-invoice * {
               scrollbar-width: none !important;
@@ -3151,7 +3164,7 @@ export default function TreatmentBills() {
                       <p className="mb-3 text-xs font-bold uppercase text-slate-500">
                         Treatment & Service Items
                       </p>
-                      <div className="space-y-2 md:hidden">
+                      <div className="invoice-mobile-items space-y-2 md:hidden">
                         {(selectedBill.items || []).map((item, index) => (
                           <div
                             key={item.id || index}
@@ -3197,7 +3210,7 @@ export default function TreatmentBills() {
                           </div>
                         ))}
                       </div>
-                      <div className="hidden overflow-x-auto border border-slate-200 md:block">
+                      <div className="invoice-table-items hidden overflow-x-auto border border-slate-200 md:block">
                         <table className="w-full min-w-[640px] border-collapse text-sm">
                           <thead>
                             <tr className="bg-slate-900 text-white">
