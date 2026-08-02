@@ -11,6 +11,7 @@ import { GlobalCallOverlay } from "@/components/calls/GlobalCallOverlay";
 import { OrboDocLoadingScreen } from "@/components/loading/OrboDocLoadingScreen";
 import { ApiLoadingIndicator } from "@/components/loading/ApiLoadingIndicator";
 import { AppRoutes } from "@/routes/AppRoutes";
+import { VideoCallProvider } from "@/contexts/VideoCallContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,8 +41,10 @@ const AppContent = () => {
               v7_relativeSplatPath: true,
             }}
           >
-            <GlobalCallOverlay />
-            <AppRoutes />
+            <VideoCallProvider>
+              <GlobalCallOverlay />
+              <AppRoutes />
+            </VideoCallProvider>
           </BrowserRouter>
         </TooltipProvider>
       </PermissionProvider>

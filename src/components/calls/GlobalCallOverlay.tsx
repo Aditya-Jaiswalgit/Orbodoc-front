@@ -1,6 +1,5 @@
 import {
   type PointerEvent as ReactPointerEvent,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -19,6 +18,7 @@ import { IndianRupee, Maximize2, Phone, PhoneOff, Video, Wallet } from "lucide-r
 import { getVideoCallSocket } from "@/services/video-call/socket";
 import { toast } from "sonner";
 import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
+import { useVideoCall } from "@/contexts/VideoCallContext";
 
 type IncomingCallPayload = {
   appointmentId: string;
@@ -31,20 +31,11 @@ type IncomingCallPayload = {
   appointmentTime: string;
 };
 
-type ActiveCallState = {
-  appointmentId: string;
-  roomId: string;
-  label: string;
-  caller: "patient" | "doctor";
-  acceptedAt: number;
-};
-
 type WidgetPosition = {
   x: number;
   y: number;
 };
 
-const ACTIVE_CALL_STORAGE_KEY = "activeVideoCall";
 const WIDGET_WIDTH = 280;
 const WIDGET_HEIGHT = 212;
 const WIDGET_MARGIN = 20;
@@ -81,26 +72,52 @@ const clampWidgetPosition = (position: WidgetPosition): WidgetPosition => {
   };
 };
 
-const readActiveCall = (): ActiveCallState | null => {
-  try {
-    const raw = sessionStorage.getItem(ACTIVE_CALL_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ActiveCallState) : null;
-  } catch {
-    return null;
-  }
-};
+function PersistentCallVideo({ stream }: { stream: MediaStream | null }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
-export const setActiveCallSession = (value: ActiveCallState | null) => {
-  if (!value) {
-    sessionStorage.removeItem(ACTIVE_CALL_STORAGE_KEY);
-  } else {
-    sessionStorage.setItem(ACTIVE_CALL_STORAGE_KEY, JSON.stringify(value));
-  }
-  window.dispatchEvent(new CustomEvent("active-video-call-changed"));
-};
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = stream;
+    const startPlayback = () => {
+      if (stream) void video.play().catch(() => undefined);
+    };
+    startPlayback();
+    video.addEventListener("loadedmetadata", startPlayback);
+    video.addEventListener("canplay", startPlayback);
+    return () => {
+      video.removeEventListener("loadedmetadata", startPlayback);
+      video.removeEventListener("canplay", startPlayback);
+      video.srcObject = null;
+    };
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      className="absolute inset-0 h-full w-full object-cover"
+    />
+  );
+}
 
 export function GlobalCallOverlay() {
   const { user, isAuthenticated } = useAuth();
+  const {
+    activeCall,
+    localStream,
+    remoteStream,
+    remoteConnected,
+    setActiveCallMetadata,
+  } = useVideoCall();
+  const remoteHasLiveVideo = Boolean(
+    remoteStream
+      ?.getVideoTracks()
+      .some((track) => track.readyState === "live"),
+  );
+  const widgetStream = remoteHasLiveVideo ? remoteStream : localStream;
   const navigate = useNavigate();
   const location = useLocation();
   const socketRef = useRef<Socket | null>(null);
@@ -114,9 +131,6 @@ export function GlobalCallOverlay() {
 
   const [incomingCall, setIncomingCall] = useState<IncomingCallPayload | null>(
     null,
-  );
-  const [activeCall, setActiveCall] = useState<ActiveCallState | null>(
-    readActiveCall(),
   );
   const [walletRechargeOpen, setWalletRechargeOpen] = useState(false);
   const [walletRechargeAmount, setWalletRechargeAmount] = useState("500");
@@ -165,16 +179,6 @@ export function GlobalCallOverlay() {
       } | null)?.id ??
       "",
   ).trim();
-
-  const onStorageSync = useCallback(() => {
-    setActiveCall(readActiveCall());
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener("active-video-call-changed", onStorageSync);
-    return () =>
-      window.removeEventListener("active-video-call-changed", onStorageSync);
-  }, [onStorageSync]);
 
   useEffect(() => {
     incomingCallRef.current = incomingCall;
@@ -240,7 +244,7 @@ export function GlobalCallOverlay() {
         appointmentDate: String(payload.appointment_date || ""),
         appointmentTime: String(payload.appointment_time || ""),
       };
-      const activeSession = readActiveCall();
+      const activeSession = activeCall;
       const existingIncomingCall = incomingCallRef.current;
       const hasDifferentIncomingCall =
         existingIncomingCall &&
@@ -269,7 +273,7 @@ export function GlobalCallOverlay() {
     return () => {
       socket.off("incoming-call", onIncomingCall);
     };
-  }, [isAuthenticated, userId]);
+  }, [activeCall, isAuthenticated, userId]);
 
   useEffect(() => {
     const stopRingtone = () => {
@@ -368,7 +372,7 @@ export function GlobalCallOverlay() {
         caller_role: incomingCall.callerRole,
       });
 
-      setActiveCallSession({
+      setActiveCallMetadata({
         appointmentId: incomingCall.appointmentId,
         roomId: nextRoomId,
         label: incomingCall.callerName,
@@ -546,16 +550,20 @@ export function GlobalCallOverlay() {
               className="relative block h-[144px] w-full overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-black text-left transition hover:brightness-110"
             >
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(45,212,191,0.18),transparent_35%),radial-gradient(circle_at_bottom_left,rgba(59,130,246,0.18),transparent_30%)]" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-white/10">
-                  <Video className="h-7 w-7 text-white" />
-                </div>
+              <div className="absolute inset-0 z-0 flex items-center justify-center">
+                {widgetStream ? (
+                  <PersistentCallVideo stream={widgetStream} />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-white/10">
+                    <Video className="h-7 w-7 text-white" />
+                  </div>
+                )}
               </div>
-              <div className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+              <div className="absolute left-3 top-3 z-10 inline-flex items-center gap-2 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-emerald-300 backdrop-blur-sm">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                Call Active
+                {remoteConnected ? "Call Active" : "Reconnecting"}
               </div>
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10 text-white">
+              <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10 text-white">
                 <div className="flex items-end justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">

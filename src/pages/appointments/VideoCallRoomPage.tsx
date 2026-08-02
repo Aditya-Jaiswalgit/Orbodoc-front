@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { setActiveCallSession } from "@/components/calls/GlobalCallOverlay";
+import { useVideoCall } from "@/contexts/VideoCallContext";
 import {
   PrescriptionLoadingState,
   VideoCallLoadingState,
@@ -135,15 +135,23 @@ const toPrescriptionDraft = (
       : [emptyMedicineItem()],
 });
 
-const rtcConfig: RTCConfiguration = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-};
-
 export default function VideoCallRoomPage() {
   const { appointmentId = "" } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const {
+    localStream,
+    remoteStream,
+    remoteConnected,
+    isMuted,
+    isVideoOff,
+    connectionStatus,
+    joinVideoCall,
+    endVideoCallSession,
+    toggleMute,
+    toggleVideo,
+  } = useVideoCall();
 
   const token = sessionStorage.getItem("token") || "";
   const roleName = String(
@@ -176,12 +184,9 @@ export default function VideoCallRoomPage() {
   const [appointment, setAppointment] = useState<AppointmentPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusText, setStatusText] = useState("Preparing video room...");
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
   const [mediaWarning, setMediaWarning] = useState("");
   const [callAccepted, setCallAccepted] = useState(!autoCall);
   const [callRejected, setCallRejected] = useState(false);
-  const [remoteConnected, setRemoteConnected] = useState(false);
   const [isLocalPrimary, setIsLocalPrimary] = useState(false);
   const [miniCallActive, setMiniCallActive] = useState(false);
   const [prescriptionLoading, setPrescriptionLoading] = useState(false);
@@ -200,14 +205,8 @@ export default function VideoCallRoomPage() {
   const [prescriptionDirty, setPrescriptionDirty] = useState(false);
 
   const socketRef = useRef(getVideoCallSocket());
-  const localVideoRef = useRef<HTMLVideoElement | null>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
-  const pendingIceCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(
-    new Map(),
-  );
-  const joinedRoomRef = useRef(false);
+  const primaryVideoElementRef = useRef<HTMLVideoElement | null>(null);
+  const secondaryVideoElementRef = useRef<HTMLVideoElement | null>(null);
   const miniCallPreferenceRef = useRef(false);
 
   const roomId = useMemo(
@@ -366,122 +365,45 @@ export default function VideoCallRoomPage() {
     [appointmentId, prescriptionDirty, token],
   );
 
-  const attachLocalTracks = useCallback((pc: RTCPeerConnection) => {
-    const localStream = localStreamRef.current;
-    if (!localStream) return;
-    localStream.getTracks().forEach((track) => {
-      pc.addTrack(track, localStream);
-    });
-  }, []);
+  const bindStreamsToVideoElements = useCallback(() => {
+    const primaryStream = isLocalPrimary ? localStream : remoteStream;
+    const secondaryStream = isLocalPrimary ? remoteStream : localStream;
 
-  const ensureLocalStream = useCallback(async () => {
-    if (localStreamRef.current) return localStreamRef.current;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true,
-      });
-      localStreamRef.current = stream;
-      setMediaWarning("");
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-      return stream;
-    } catch {
-      try {
-        const audioOnlyStream = await navigator.mediaDevices.getUserMedia({
-          video: false,
-          audio: true,
-        });
-        localStreamRef.current = audioOnlyStream;
-        setMediaWarning("Camera unavailable. Joined with audio only.");
-        toast.warning("Camera unavailable. Joined with audio only.");
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = null;
-        }
-        return audioOnlyStream;
-      } catch {
-        setMediaWarning(
-          "Camera and microphone unavailable. Trying to join in listen mode.",
-        );
-        toast.warning(
-          "Camera and microphone unavailable. Trying to join in listen mode.",
-        );
-        return null;
-      }
-    }
-  }, []);
-
-  const createPeerConnection = useCallback(
-    async (peerId: string) => {
-      let existing = peerConnectionsRef.current.get(peerId);
-      if (existing) return existing;
-
-      await ensureLocalStream();
-      const pc = new RTCPeerConnection(rtcConfig);
-      attachLocalTracks(pc);
-
-      pc.onicecandidate = (event) => {
-        if (!event.candidate || !roomId) return;
-        socketRef.current.emit("ice-candidate", {
-          video_room_id: roomId,
-          candidate: event.candidate,
-          targetSocketId: peerId,
-        });
-      };
-
-      pc.ontrack = (event) => {
-        const [stream] = event.streams;
-        if (remoteVideoRef.current && stream) {
-          remoteVideoRef.current.srcObject = stream;
-          setRemoteConnected(true);
-          setStatusText("Video call connected");
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") {
-          setRemoteConnected(true);
-          setStatusText("Video call connected");
-        }
-      };
-
-      peerConnectionsRef.current.set(peerId, pc);
-      return pc;
-    },
-    [attachLocalTracks, ensureLocalStream, roomId],
-  );
-
-  const flushPendingIceCandidates = useCallback(async (peerId: string) => {
-    const pc = peerConnectionsRef.current.get(peerId);
-    if (!pc?.remoteDescription) return;
-
-    const pending = pendingIceCandidatesRef.current.get(peerId) || [];
-    if (!pending.length) return;
-
-    for (const candidate of pending) {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate));
+    if (
+      primaryVideoElementRef.current &&
+      primaryVideoElementRef.current.srcObject !== primaryStream
+    ) {
+      primaryVideoElementRef.current.srcObject = primaryStream;
     }
 
-    pendingIceCandidatesRef.current.delete(peerId);
-  }, []);
+    if (
+      secondaryVideoElementRef.current &&
+      secondaryVideoElementRef.current.srcObject !== secondaryStream
+    ) {
+      secondaryVideoElementRef.current.srcObject = secondaryStream;
+    }
+  }, [isLocalPrimary, localStream, remoteStream]);
 
   const joinRoom = useCallback(async () => {
-    if (!roomId || joinedRoomRef.current) return;
-    await ensureLocalStream();
-    joinedRoomRef.current = true;
+    if (!roomId || !appointment) return;
     setStatusText("Joining video room...");
-    if (appointment) {
-      setActiveCallSession({
-        appointmentId: String(appointment.id),
-        roomId,
-        label: participantLabel,
-        caller: callerRole,
-        acceptedAt: Date.now(),
-      });
+    const stream = await joinVideoCall({
+      appointmentId: String(appointment.id),
+      roomId,
+      label: participantLabel,
+      caller: callerRole,
+      acceptedAt: Date.now(),
+    });
+    if (!stream) {
+      setMediaWarning(
+        "Camera and microphone unavailable. Joined in listen mode.",
+      );
+    } else if (!stream.getVideoTracks().length) {
+      setMediaWarning("Camera unavailable. Joined with audio only.");
+    } else {
+      setMediaWarning("");
     }
-    socketRef.current.emit("join-room", { video_room_id: roomId });
-  }, [appointment, callerRole, ensureLocalStream, participantLabel, roomId]);
+  }, [appointment, callerRole, joinVideoCall, participantLabel, roomId]);
 
   const handleEndCall = useCallback(async () => {
     if (roomId && appointment) {
@@ -493,7 +415,7 @@ export default function VideoCallRoomPage() {
         ended_by: isPatient ? "patient" : "doctor",
       });
     }
-    setActiveCallSession(null);
+    endVideoCallSession();
 
     if (appointmentId) {
       try {
@@ -510,7 +432,7 @@ export default function VideoCallRoomPage() {
     }
 
     navigate("/appointments");
-  }, [appointment, appointmentId, isPatient, navigate, roomId, token]);
+  }, [appointment, appointmentId, endVideoCallSession, isPatient, navigate, roomId, token]);
 
   useEffect(() => {
     void fetchAppointment();
@@ -555,87 +477,6 @@ export default function VideoCallRoomPage() {
   useEffect(() => {
     const socket = socketRef.current;
 
-    const onRoomJoined = async ({ peers = [] }: { peers?: string[] }) => {
-      setStatusText(
-        peers.length
-          ? "Connecting with participant..."
-          : "Waiting for the other participant...",
-      );
-
-      for (const peerId of peers) {
-        try {
-          const pc = await createPeerConnection(peerId);
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          socket.emit("offer", {
-            video_room_id: roomId,
-            offer,
-            targetSocketId: peerId,
-          });
-        } catch {
-          toast.error("Failed to connect video call");
-        }
-      }
-    };
-
-    const onPeerJoined = ({ socketId }: { socketId: string }) => {
-      void createPeerConnection(socketId);
-      setStatusText("Participant joined. Connecting...");
-    };
-
-    const onOffer = async ({
-      socketId,
-      offer,
-    }: {
-      socketId: string;
-      offer: RTCSessionDescriptionInit;
-    }) => {
-      try {
-        const pc = await createPeerConnection(socketId);
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        await flushPendingIceCandidates(socketId);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit("answer", {
-          video_room_id: roomId,
-          answer,
-          targetSocketId: socketId,
-        });
-      } catch {
-        toast.error("Failed to accept call offer");
-      }
-    };
-
-    const onAnswer = async ({
-      socketId,
-      answer,
-    }: {
-      socketId: string;
-      answer: RTCSessionDescriptionInit;
-    }) => {
-      const pc = peerConnectionsRef.current.get(socketId);
-      if (!pc) return;
-      await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      await flushPendingIceCandidates(socketId);
-    };
-
-    const onIceCandidate = async ({
-      socketId,
-      candidate,
-    }: {
-      socketId: string;
-      candidate: RTCIceCandidateInit;
-    }) => {
-      const pc = await createPeerConnection(socketId);
-      if (!pc.remoteDescription) {
-        const pending = pendingIceCandidatesRef.current.get(socketId) || [];
-        pending.push(candidate);
-        pendingIceCandidatesRef.current.set(socketId, pending);
-        return;
-      }
-      await pc.addIceCandidate(new RTCIceCandidate(candidate));
-    };
-
     const onCallAccepted = (payload: {
       appointment_id?: string | number;
       video_room_id?: string;
@@ -657,31 +498,20 @@ export default function VideoCallRoomPage() {
 
     const onCallEnded = (payload: { appointment_id?: string | number }) => {
       if (String(payload.appointment_id || "") !== String(appointmentId)) return;
-      setActiveCallSession(null);
       toast.info("Call ended");
       navigate("/appointments");
     };
 
-    socket.on("room-joined", onRoomJoined);
-    socket.on("peer-joined", onPeerJoined);
-    socket.on("offer", onOffer);
-    socket.on("answer", onAnswer);
-    socket.on("ice-candidate", onIceCandidate);
     socket.on("call-accepted", onCallAccepted);
     socket.on("call-rejected", onCallRejected);
     socket.on("call-ended", onCallEnded);
 
     return () => {
-      socket.off("room-joined", onRoomJoined);
-      socket.off("peer-joined", onPeerJoined);
-      socket.off("offer", onOffer);
-      socket.off("answer", onAnswer);
-      socket.off("ice-candidate", onIceCandidate);
       socket.off("call-accepted", onCallAccepted);
       socket.off("call-rejected", onCallRejected);
       socket.off("call-ended", onCallEnded);
     };
-  }, [appointmentId, createPeerConnection, navigate, roomId]);
+  }, [appointmentId, navigate]);
 
   useEffect(() => {
     if (!appointment || !roomId) return;
@@ -733,34 +563,24 @@ export default function VideoCallRoomPage() {
   }, [appointment, fetchPrescription, token]);
 
   useEffect(() => {
-    return () => {
-      if (document.pictureInPictureElement) {
-        void document.exitPictureInPicture().catch(() => undefined);
-      }
-    };
-  }, []);
+    bindStreamsToVideoElements();
+  }, [bindStreamsToVideoElements]);
 
-  const toggleMute = () => {
-    const stream = localStreamRef.current;
-    if (!stream) return;
-    stream.getAudioTracks().forEach((track) => {
-      track.enabled = !track.enabled;
-    });
-    setIsMuted((prev) => !prev);
-  };
-
-  const toggleVideo = () => {
-    const stream = localStreamRef.current;
-    if (!stream) return;
-    stream.getVideoTracks().forEach((track) => {
-      track.enabled = !track.enabled;
-    });
-    setIsVideoOff((prev) => !prev);
-  };
+  useEffect(() => {
+    if (callAccepted) setStatusText(connectionStatus);
+  }, [callAccepted, connectionStatus]);
 
   const getMiniCallVideo = useCallback(() => {
-    return remoteConnected ? remoteVideoRef.current : localVideoRef.current;
-  }, [remoteConnected]);
+    if (!remoteConnected) {
+      return isLocalPrimary
+        ? primaryVideoElementRef.current
+        : secondaryVideoElementRef.current;
+    }
+
+    return isLocalPrimary
+      ? secondaryVideoElementRef.current
+      : primaryVideoElementRef.current;
+  }, [isLocalPrimary, remoteConnected]);
 
   const openMiniCall = useCallback(async () => {
     const video = getMiniCallVideo();
@@ -962,8 +782,6 @@ export default function VideoCallRoomPage() {
     }
   };
 
-  const primaryVideoRef = isLocalPrimary ? localVideoRef : remoteVideoRef;
-  const secondaryVideoRef = isLocalPrimary ? remoteVideoRef : localVideoRef;
   const primaryLabel = isLocalPrimary ? "You" : participantLabel;
   const secondaryLabel = isLocalPrimary ? participantLabel : "You";
   const primaryWaiting = !isLocalPrimary && !remoteConnected;
@@ -1052,10 +870,10 @@ export default function VideoCallRoomPage() {
                   >
                     <div className="relative overflow-hidden rounded-2xl border bg-black shadow-sm">
                       <video
-                        ref={primaryVideoRef}
+                        ref={primaryVideoElementRef}
                         autoPlay
                         playsInline
-                        muted={isLocalPrimary}
+                        muted
                         className={cn(
                           "w-full object-cover",
                           embedMode
@@ -1103,10 +921,10 @@ export default function VideoCallRoomPage() {
                       >
                         <div className="relative">
                           <video
-                            ref={secondaryVideoRef}
+                            ref={secondaryVideoElementRef}
                             autoPlay
                             playsInline
-                            muted={!isLocalPrimary}
+                            muted
                             className={cn(
                               "w-full object-cover",
                               embedMode ? "h-[76px]" : "h-[72px] sm:h-[92px] lg:h-[112px]",
