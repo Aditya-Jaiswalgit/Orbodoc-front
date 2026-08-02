@@ -110,6 +110,7 @@ export function GlobalCallOverlay() {
     localStream,
     remoteStream,
     remoteConnected,
+    sessionJoined,
     setActiveCallMetadata,
   } = useVideoCall();
   const remoteHasLiveVideo = Boolean(
@@ -197,7 +198,17 @@ export function GlobalCallOverlay() {
     if (!socketRef.current) {
       socketRef.current = getVideoCallSocket();
     }
-    socketRef.current.emit("register-user", { userType, userId });
+    const socket = socketRef.current;
+    const registerUser = () => {
+      socket.emit("register-user", { userType, userId });
+    };
+
+    socket.on("connect", registerUser);
+    if (socket.connected) registerUser();
+
+    return () => {
+      socket.off("connect", registerUser);
+    };
   }, [isAuthenticated, userId, userType]);
 
   useEffect(() => {
@@ -250,8 +261,23 @@ export function GlobalCallOverlay() {
         existingIncomingCall &&
         existingIncomingCall.appointmentId !== nextIncomingCall.appointmentId;
       const hasAnotherActiveCall =
+        sessionJoined &&
         activeSession &&
         activeSession.appointmentId !== nextIncomingCall.appointmentId;
+
+      if (
+        sessionJoined &&
+        activeSession?.appointmentId === nextIncomingCall.appointmentId
+      ) {
+        socket.emit("call-accepted", {
+          appointment_id: nextIncomingCall.appointmentId,
+          video_room_id: nextIncomingCall.videoRoomId,
+          doctor_id: nextIncomingCall.doctorId,
+          patient_id: nextIncomingCall.patientId,
+          caller_role: nextIncomingCall.callerRole,
+        });
+        return;
+      }
 
       if (hasAnotherActiveCall || hasDifferentIncomingCall) {
         rejectAsBusy(payload);
@@ -273,7 +299,7 @@ export function GlobalCallOverlay() {
     return () => {
       socket.off("incoming-call", onIncomingCall);
     };
-  }, [activeCall, isAuthenticated, userId]);
+  }, [activeCall, isAuthenticated, sessionJoined, userId]);
 
   useEffect(() => {
     const stopRingtone = () => {

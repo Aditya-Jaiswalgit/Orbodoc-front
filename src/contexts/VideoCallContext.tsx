@@ -26,6 +26,7 @@ type VideoCallContextValue = {
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   remoteConnected: boolean;
+  sessionJoined: boolean;
   isMuted: boolean;
   isVideoOff: boolean;
   connectionStatus: string;
@@ -71,6 +72,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [remoteConnected, setRemoteConnected] = useState(false);
+  const [sessionJoined, setSessionJoined] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState(
@@ -218,6 +220,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
       setLocalStream(null);
       setRemoteStream(null);
       setRemoteConnected(false);
+      setSessionJoined(false);
       setIsMuted(false);
       setIsVideoOff(false);
       setConnectionStatus("Preparing video room...");
@@ -230,6 +233,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
     const socket = socketRef.current;
 
     const onRoomJoined = async ({ peers = [] }: { peers?: string[] }) => {
+      setSessionJoined(true);
       setConnectionStatus(
         peers.length
           ? "Connecting with participant..."
@@ -323,6 +327,23 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
       destroySession(false);
     };
 
+    const onConnect = () => {
+      const call = activeCallRef.current;
+      if (!call?.roomId || !joinedRoomRef.current) return;
+
+      peerConnectionsRef.current.forEach((pc) => pc.close());
+      peerConnectionsRef.current.clear();
+      pendingIceCandidatesRef.current.clear();
+      remoteStreamRef.current?.getTracks().forEach((track) => track.stop());
+      remoteStreamRef.current = null;
+      setRemoteStream(null);
+      setRemoteConnected(false);
+      setSessionJoined(false);
+      setConnectionStatus("Rejoining video room...");
+      socket.emit("join-room", { video_room_id: call.roomId });
+    };
+
+    socket.on("connect", onConnect);
     socket.on("room-joined", onRoomJoined);
     socket.on("peer-joined", onPeerJoined);
     socket.on("offer", onOffer);
@@ -332,6 +353,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
     socket.on("call-ended", onCallEnded);
 
     return () => {
+      socket.off("connect", onConnect);
       socket.off("room-joined", onRoomJoined);
       socket.off("peer-joined", onPeerJoined);
       socket.off("offer", onOffer);
@@ -358,8 +380,11 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
 
       if (joinedRoomRef.current !== call.roomId) {
         joinedRoomRef.current = call.roomId;
+        setSessionJoined(false);
         setConnectionStatus("Joining video room...");
-        socketRef.current.emit("join-room", { video_room_id: call.roomId });
+        if (socketRef.current.connected) {
+          socketRef.current.emit("join-room", { video_room_id: call.roomId });
+        }
       }
 
       return stream;
@@ -401,6 +426,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
       localStream,
       remoteStream,
       remoteConnected,
+      sessionJoined,
       isMuted,
       isVideoOff,
       connectionStatus,
@@ -420,6 +446,7 @@ export function VideoCallProvider({ children }: { children: ReactNode }) {
       localStream,
       remoteConnected,
       remoteStream,
+      sessionJoined,
       setActiveCallMetadata,
       toggleMute,
       toggleVideo,

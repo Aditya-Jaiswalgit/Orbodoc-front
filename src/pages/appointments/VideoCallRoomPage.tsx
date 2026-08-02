@@ -514,43 +514,86 @@ export default function VideoCallRoomPage() {
   }, [appointmentId, navigate]);
 
   useEffect(() => {
-    if (!appointment || !roomId) return;
+    if (
+      !appointment ||
+      !roomId ||
+      !autoCall ||
+      callAccepted ||
+      callRejected
+    ) {
+      return;
+    }
 
-    if (autoCall) {
-      setStatusText(
-        callerRole === "doctor" ? "Calling patient..." : "Calling doctor...",
-      );
-      socketRef.current.emit(
+    const socket = socketRef.current;
+    const maxAttempts = 20;
+    let attempts = 0;
+    let retryTimer: number | null = null;
+    const payload = {
+      appointment_id: appointment.id,
+      video_room_id: roomId,
+      doctor_id: appointment.doctor_id,
+      patient_id: appointment.patient_id,
+      caller_name:
+        callerRole === "doctor"
+          ? appointment.doctor_name || "Doctor"
+          : appointment.patient_name || "Patient",
+      caller_role: callerRole,
+      appointment_date: appointment.appointment_date,
+      appointment_time: appointment.appointment_time,
+    };
+
+    const sendIncomingCall = () => {
+      if (!socket.connected) {
+        setStatusText("Reconnecting call service...");
+        return;
+      }
+      attempts += 1;
+      socket.emit(
         "incoming-call",
-        {
-          appointment_id: appointment.id,
-          video_room_id: roomId,
-          doctor_id: appointment.doctor_id,
-          patient_id: appointment.patient_id,
-          caller_name:
-            callerRole === "doctor"
-              ? appointment.doctor_name || "Doctor"
-              : appointment.patient_name || "Patient",
-          caller_role: callerRole,
-          appointment_date: appointment.appointment_date,
-          appointment_time: appointment.appointment_time,
-        },
+        payload,
         (ack: { delivered?: boolean }) => {
           if (ack?.delivered === false) {
             setStatusText(
               callerRole === "doctor"
-                ? "Patient is offline. Waiting for acceptance..."
-                : "Doctor is offline. Waiting for acceptance...",
+                ? "Patient is offline. Retrying call..."
+                : "Doctor is offline. Retrying call...",
             );
           } else {
             setStatusText(
-              callerRole === "doctor" ? "Ringing patient..." : "Ringing doctor...",
+              callerRole === "doctor"
+                ? "Ringing patient..."
+                : "Ringing doctor...",
             );
           }
         },
       );
-    }
-  }, [appointment, autoCall, callerRole, roomId]);
+    };
+
+    setStatusText(
+      callerRole === "doctor" ? "Calling patient..." : "Calling doctor...",
+    );
+    sendIncomingCall();
+    retryTimer = window.setInterval(() => {
+      if (attempts >= maxAttempts) {
+        if (retryTimer !== null) window.clearInterval(retryTimer);
+        retryTimer = null;
+        setStatusText("No response. You can end the call and try again.");
+        return;
+      }
+      sendIncomingCall();
+    }, 4000);
+
+    return () => {
+      if (retryTimer !== null) window.clearInterval(retryTimer);
+    };
+  }, [
+    appointment,
+    autoCall,
+    callAccepted,
+    callRejected,
+    callerRole,
+    roomId,
+  ]);
 
   useEffect(() => {
     if (!appointment || !roomId || !callAccepted || callRejected) return;
