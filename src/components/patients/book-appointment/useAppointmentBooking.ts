@@ -98,6 +98,7 @@ export function useAppointmentBooking(
             doctor.video_rate_per_minute == null
               ? 0
               : Number(doctor.video_rate_per_minute),
+          availableDays: String(doctor.available_days ?? doctor.availableDays ?? ""),
           isDoctor:
             String(doctor.role_name || "").trim().toLowerCase() === "doctor" ||
             Number(doctor.is_doctor ?? 0) === 1,

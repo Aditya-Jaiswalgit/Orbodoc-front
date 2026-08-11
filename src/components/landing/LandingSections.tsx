@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BadgeCheck, BarChart3, BellRing, Check, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Copy, FilterX, FlaskConical, House, KeyRound, Mail, MapPin, MessageSquareText, Phone, Search, Send, Sparkles, Stethoscope, Tag, Video, WalletCards, X } from "lucide-react";
 import { ConsultationBookingModal } from "@/components/landing/ConsultationBookingModal";
 import { LabTestBookingModal } from "@/components/landing/LabTestBookingModal";
@@ -148,20 +149,28 @@ export function LandingFeatures() {
         </div>
         <div className="mt-10 grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
           {featureCards.map((feature) => (
-            <article
-              key={feature.title}
-              className="flex h-full flex-col rounded-[30px] border border-[#dbe9e7] bg-white p-6 text-left shadow-[0_22px_55px_rgba(15,23,42,0.06)]"
+            <Link
+              key={feature.slug}
+              to={`/features/${feature.slug}`}
+              aria-label={`Learn more about ${feature.title}`}
+              className="group block h-full rounded-[30px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]/50 focus-visible:ring-offset-4"
             >
-              <div className="landing-card-media grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#dff6f3] text-[#0f766e]">
-                <feature.icon className="h-6 w-6" />
-              </div>
-              <h3 className="mt-5 min-h-14 text-xl font-bold leading-7 text-[#0f172a]">
-                {feature.title}
-              </h3>
-              <p className="mt-2 text-justify text-sm leading-6 text-[#526874]">
-                {feature.description}
-              </p>
-            </article>
+              <article className="flex h-full flex-col rounded-[30px] border border-[#dbe9e7] bg-white p-6 text-left shadow-[0_22px_55px_rgba(15,23,42,0.06)]">
+                <div className="landing-card-media grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#dff6f3] text-[#0f766e]">
+                  <feature.icon className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 min-h-14 text-xl font-bold leading-7 text-[#0f172a]">
+                  {feature.title}
+                </h3>
+                <p className="mt-2 flex-1 text-justify text-sm leading-6 text-[#526874]">
+                  {feature.description}
+                </p>
+                <span className="mt-5 inline-flex items-center gap-2 text-sm font-extrabold text-[#0f766e]">
+                  Explore feature
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </span>
+              </article>
+            </Link>
           ))}
         </div>
       </div>

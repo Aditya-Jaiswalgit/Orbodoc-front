@@ -53,21 +53,23 @@ export const heroHighlights: Array<{
 ] as const;
 
 export const featureCards: Array<{
+  slug: string;
   title: string;
   description: string;
   icon: LucideIcon;
+  highlights: readonly string[];
 }> = [
-  { title: "Smart Appointment Desk", description: "Manage booking, rescheduling, queue flow, and check-in from a clean front-desk workspace.", icon: CalendarClock },
-  { title: "Video Consultancy", description: "Let patients discover doctors, book secure video consultations, manage slots, and connect for remote care.", icon: Video },
-  { title: "Custom Roles & Access", description: "Create custom staff roles and decide exactly which pages, actions, and clinic data each role can access.", icon: UsersRound },
-  { title: "Lab Test Discovery", description: "Help patients search tests and diagnostic centres by test name, location, availability, and pricing.", icon: TestTubes },
-  { title: "Lab Booking & Reports", description: "Manage bookings, sample collection, technician assignment, result uploads, and patient reports in one workflow.", icon: FlaskConical },
-  { title: "Billing & Receipts", description: "Track invoices, collections, dues, and patient payments with better financial visibility.", icon: WalletCards },
-  { title: "Pharmacy & Dispensing", description: "Handle prescriptions, medicine movement, and pharmacy operations without juggling tools.", icon: Pill },
-  { title: "Smart Notifications", description: "Send appointment reminders, confirmations, lab report updates, billing alerts, and staff announcements through WhatsApp, email, and live in-system notifications from one place.", icon: BellRing },
-  { title: "Role & Permission Rules", description: "Secure access for clinic admins, doctors, receptionists, accountants, pharmacists, and lab teams.", icon: UserCog },
-  { title: "Reports & Performance", description: "Review appointments, revenue, patient growth, and operational trends with visual dashboards.", icon: BarChart3 },
-  { title: "Patient Records", description: "Maintain patient profiles, consultation history, prescriptions, lab reports, and treatment details together.", icon: ShieldCheck },
+  { slug: "smart-appointment-desk", title: "Smart Appointment Desk", description: "Manage booking, rescheduling, queue flow, and check-in from a clean front-desk workspace.", icon: CalendarClock, highlights: ["Book and reschedule appointments quickly", "Coordinate check-ins and live patient queues", "Manage doctor availability from one workspace"] },
+  { slug: "video-consultancy", title: "Video Consultancy", description: "Let patients discover doctors, book secure video consultations, manage slots, and connect for remote care.", icon: Video, highlights: ["Secure browser-based video consultations", "Doctor discovery, slots, and online booking", "Connected consultation records and billing"] },
+  { slug: "custom-roles-access", title: "Custom Roles & Access", description: "Create custom staff roles and decide exactly which pages, actions, and clinic data each role can access.", icon: UsersRound, highlights: ["Create roles around your real team structure", "Control page-level and action-level access", "Keep clinic and branch data appropriately scoped"] },
+  { slug: "lab-test-discovery", title: "Lab Test Discovery", description: "Help patients search tests and diagnostic centres by test name, location, availability, and pricing.", icon: TestTubes, highlights: ["Search tests by name, symptom, or disease", "Compare nearby diagnostic centres", "Show availability and transparent test pricing"] },
+  { slug: "lab-booking-reports", title: "Lab Booking & Reports", description: "Manage bookings, sample collection, technician assignment, result uploads, and patient reports in one workflow.", icon: FlaskConical, highlights: ["Coordinate bookings and sample collection", "Assign technicians and monitor progress", "Upload reports directly to patient records"] },
+  { slug: "billing-receipts", title: "Billing & Receipts", description: "Track invoices, collections, dues, and patient payments with better financial visibility.", icon: WalletCards, highlights: ["Create clear treatment and medicine bills", "Track collections, balances, and pending dues", "Generate consistent patient receipts"] },
+  { slug: "pharmacy-dispensing", title: "Pharmacy & Dispensing", description: "Handle prescriptions, medicine movement, and pharmacy operations without juggling tools.", icon: Pill, highlights: ["Turn prescriptions into dispensing workflows", "Maintain medicine and stock visibility", "Connect pharmacy billing with patient history"] },
+  { slug: "smart-notifications", title: "Smart Notifications", description: "Send appointment reminders, confirmations, lab report updates, billing alerts, and staff announcements through WhatsApp, email, and live in-system notifications from one place.", icon: BellRing, highlights: ["Automate important patient reminders", "Notify teams about operational updates", "Coordinate WhatsApp, email, and in-app alerts"] },
+  { slug: "role-permission-rules", title: "Role & Permission Rules", description: "Secure access for clinic admins, doctors, receptionists, accountants, pharmacists, and lab teams.", icon: UserCog, highlights: ["Use healthcare-ready role templates", "Grant view, create, edit, and delete permissions", "Protect sensitive workflows by responsibility"] },
+  { slug: "reports-performance", title: "Reports & Performance", description: "Review appointments, revenue, patient growth, and operational trends with visual dashboards.", icon: BarChart3, highlights: ["Track care and business metrics visually", "Understand revenue and appointment trends", "Spot operational issues earlier"] },
+  { slug: "patient-records", title: "Patient Records", description: "Maintain patient profiles, consultation history, prescriptions, lab reports, and treatment details together.", icon: ShieldCheck, highlights: ["Keep a connected longitudinal patient profile", "Access prescriptions, reports, and consultations", "Give authorized teams consistent clinical context"] },
 ] as const;
 
 export const fallbackPricingPlans = [

@@ -16,6 +16,8 @@ export interface AppointmentFormData {
   consultationMode: ConsultationMode;
   reason: string;
   notes: string;
+  patientPhotoFile?: File | null;
+  patientPhotoUrl?: string;
 }
 
 export interface DoctorOption {
@@ -27,6 +29,7 @@ export interface DoctorOption {
   videoRatePerMinute?: number;
   isDoctor?: boolean;
   isVideoEnabled?: boolean;
+  availableDays?: string;
 }
 
 export interface VideoPricingPreview {

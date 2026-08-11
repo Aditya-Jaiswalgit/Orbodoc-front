@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { LandingFooter, LandingFeatures, LandingHero, LandingPricing } from "@/components/landing/LandingSections";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { PaymentConfirmDialog } from "@/components/landing/PaymentConfirmDialog";
+import { RegisteredProvidersSection } from "@/components/landing/RegisteredProvidersSection";
 import { useLandingPage } from "@/hooks/useLandingPage";
 
 export default function Index() {
@@ -152,6 +153,7 @@ export default function Index() {
         onPrimaryAction={() => page.handlePrimaryAction()}
       />
       <LandingHero />
+      <RegisteredProvidersSection />
       <LandingFeatures />
       <LandingPricing
         billingCycle={page.billingCycle}

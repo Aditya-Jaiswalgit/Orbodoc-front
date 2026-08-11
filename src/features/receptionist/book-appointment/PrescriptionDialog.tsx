@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { ClipboardPlus, Check, FlaskConical, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { Camera, ClipboardPlus, Check, Eye, FlaskConical, Pencil, Pill, Plus, Trash2, User } from "lucide-react";
+import { API_ROOT } from "@/config/api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -74,6 +75,8 @@ type PrescriptionDialogProps = {
   removeLabTestDraft: (index: number) => void;
   submitPrescription: () => void | Promise<void>;
   prescriptionLoading: boolean;
+  patientPhotoFile?: File | null;
+  setPatientPhotoFile?: (file: File | null) => void;
 };
 
 export function PrescriptionDialog(props: PrescriptionDialogProps) {
@@ -109,6 +112,7 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
     prescriptionLoading,
   } = props;
   const [errors, setErrors] = useState<FormErrors>({});
+  const [viewPhotoOpen, setViewPhotoOpen] = useState(false);
   const [labTestSuggestionsOpen, setLabTestSuggestionsOpen] = useState(false);
   const [medicineSuggestionView, setMedicineSuggestionView] = useState<
     "mobile" | "desktop" | null
@@ -301,7 +305,8 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
   };
 
   return (
-    <Dialog
+    <>
+      <Dialog
       open={prescriptionModalOpen}
       onOpenChange={(open) => {
         setPrescriptionModalOpen(open);
@@ -366,6 +371,77 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
                   </p>
                 </div>
               ) : null}
+
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-teal-100 pt-3">
+                <div className="flex items-center gap-3">
+                  {props.patientPhotoFile ? (
+                    <img
+                      src={URL.createObjectURL(props.patientPhotoFile)}
+                      alt="Patient photo preview"
+                      className="h-11 w-11 rounded-full object-cover border-2 border-teal-500 shadow-sm"
+                    />
+                  ) : selectedAppointment.patient_photo_url ? (
+                    <img
+                      src={
+                        selectedAppointment.patient_photo_url.startsWith("http")
+                          ? selectedAppointment.patient_photo_url
+                          : `${API_ROOT}/${selectedAppointment.patient_photo_url.replace(/^\//, "")}`
+                      }
+                      alt="Patient photo"
+                      className="h-11 w-11 rounded-full object-cover border-2 border-teal-500 shadow-sm"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-teal-700 font-semibold border border-teal-200">
+                      <User className="h-5 w-5" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">Patient Photo</p>
+                    <p className="text-[11px] text-slate-500">
+                      {props.patientPhotoFile
+                        ? props.patientPhotoFile.name
+                        : selectedAppointment.patient_photo_url
+                        ? "Photo uploaded"
+                        : "Upload photo (saved to uploads directory)"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {(props.patientPhotoFile || selectedAppointment.patient_photo_url) ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 border-teal-300 text-teal-700 hover:bg-teal-50 hover:text-teal-800 text-xs font-medium"
+                      onClick={() => setViewPhotoOpen(true)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View Photo
+                    </Button>
+                  ) : null}
+                  <input
+                    id="prescription-patient-photo-input"
+                    type="file"
+                    accept="image/png, image/jpeg, image/jpg, image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file) {
+                        props.setPatientPhotoFile?.(file);
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="prescription-patient-photo-input"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-teal-700 transition-colors"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {props.patientPhotoFile || selectedAppointment.patient_photo_url
+                      ? "Change Photo"
+                      : "Upload Photo"}
+                  </label>
+                </div>
+              </div>
             </div>
           )}
         </DialogHeader>
@@ -721,5 +797,35 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
         </div>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={viewPhotoOpen} onOpenChange={setViewPhotoOpen}>
+      <DialogContent className="max-w-xl p-6 sm:rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+            <Eye className="h-5 w-5 text-teal-600" />
+            Patient Photo - {cleanDisplayName(selectedAppointment?.patient_name) || "Patient"}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="mt-2 flex flex-col items-center justify-center space-y-3">
+          <div className="relative max-h-[65vh] w-full overflow-hidden rounded-xl border bg-slate-900 shadow-md flex items-center justify-center p-2">
+            <img
+              src={
+                props.patientPhotoFile
+                  ? URL.createObjectURL(props.patientPhotoFile)
+                  : selectedAppointment?.patient_photo_url?.startsWith("http")
+                  ? selectedAppointment.patient_photo_url
+                  : `${API_ROOT}/${selectedAppointment?.patient_photo_url?.replace(/^\//, "")}`
+              }
+              alt={selectedAppointment?.patient_name || "Patient photo"}
+              className="max-h-[60vh] max-w-full rounded-lg object-contain"
+            />
+          </div>
+          <p className="text-xs text-slate-500 text-center">
+            Patient Photo for {cleanDisplayName(selectedAppointment?.patient_name) || "Patient"}
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

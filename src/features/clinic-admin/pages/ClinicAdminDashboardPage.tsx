@@ -5,10 +5,10 @@ import {
   Users,
   Stethoscope,
   Calendar,
-  IndianRupee,
   UserCog,
   Pill,
   TestTube,
+  WalletCards,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { fetchClinicAdminDashboard } from "@/features/dashboard/services/dashboardApi";
@@ -18,6 +18,7 @@ import {
 } from "@/features/dashboard/components/DashboardCharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageLoadingState } from "@/components/loading/BrandedLoaders";
+import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
 
 interface ClinicAdminData {
   appointments_today: number;
@@ -35,6 +36,13 @@ const toSafeNumber = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0));
+
 const normalizeClinicAdminData = (
   stats: Partial<ClinicAdminData> | null | undefined,
 ): ClinicAdminData => ({
@@ -51,6 +59,7 @@ const normalizeClinicAdminData = (
 export function ClinicAdminDashboard() {
   const { user, activeClinicId } = useAuth();
   const [data, setData] = useState<ClinicAdminData | null>(null);
+  const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,8 +73,13 @@ export function ClinicAdminDashboard() {
               (user as { clinicId?: string | number | null } | null)?.clinicId ??
               "1",
           ).trim() || "1";
-        const dashboard = await fetchClinicAdminDashboard(clinicId);
+
+        const [dashboard, wallet] = await Promise.all([
+          fetchClinicAdminDashboard(clinicId),
+          fetchProviderWalletSummary(),
+        ]);
         setData(normalizeClinicAdminData(dashboard?.stats));
+        setWalletBalance(Number(wallet?.available_balance || 0));
       } catch (error) {
         console.error("Error fetching clinic admin data:", error);
       } finally {
@@ -129,10 +143,10 @@ export function ClinicAdminDashboard() {
       iconClassName: "text-warning bg-warning/10",
     },
     {
-      label: "Medicine Revenue Today",
-      value: `Rs. ${Number(data.medicine_revenue_today || 0).toFixed(2)}`,
-      to: "/billing/medicine",
-      icon: IndianRupee,
+      label: "Wallet Overview",
+      value: formatCurrency(walletBalance),
+      to: "/wallet",
+      icon: WalletCards,
       iconClassName: "text-cyan-700 bg-cyan-500/10",
     },
   ];
@@ -162,11 +176,11 @@ export function ClinicAdminDashboard() {
           to="/lab/tests"
         />
         <StatCard
-          title="Today's Revenue"
-          value={`Rs. ${totalRevenueToday.toFixed(2)}`}
-          icon={<IndianRupee className="w-6 h-6" />}
-          iconClassName="bg-accent text-accent-foreground"
-          to="/billing/treatment"
+          title="Wallet Balance"
+          value={formatCurrency(walletBalance)}
+          icon={<WalletCards className="w-6 h-6" />}
+          iconClassName="bg-cyan-500/10 text-cyan-700"
+          to="/wallet"
         />
       </div>
 

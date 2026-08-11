@@ -50,6 +50,7 @@ Object.values(roleNavConfig).forEach((navItems) => {
   ["/dashboard", "Patient Dashboard"],
   ["/doctors", "Doctors"],
   ["/doctors", "staff_users"],
+  ["/wallet", "dashboard"],
   ["/video-services", "video service"],
   ["/video-services/calls", "video service"],
   ["/video-services/consultancy", "video service"],

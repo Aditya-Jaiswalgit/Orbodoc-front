@@ -31,6 +31,7 @@ import { SidebarProvider } from "@/context/SidebarContext";
 import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { normalizeAppRole } from "@/constants/roles";
 import { startPatientWalletRecharge, type WalletRechargePaymentMethod } from "@/lib/patientWalletRecharge";
+import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -49,6 +50,18 @@ type ClinicPlanDetails = {
   plan_price?: string | number | null;
 };
 
+type PatientWalletPayoutMethod = "bank_transfer" | "upi";
+
+type PatientWalletPayoutRequest = {
+  id: number;
+  requested_amount: number;
+  payout_method: PatientWalletPayoutMethod;
+  request_status: string;
+  bank_account_number?: string | null;
+  upi_id?: string | null;
+  requested_at: string;
+};
+
 function PlanDetailItem({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 space-y-1 duration-500">
@@ -61,6 +74,8 @@ function PlanDetailItem({ label, value }: { label: string; value?: ReactNode }) 
 }
 
 const DashboardShellContext = createContext(false);
+
+
 
 // Helper function to get auth token
 const getAuthToken = () =>
@@ -110,6 +125,14 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   const isClinicAdmin = normalizeAppRole(role) === "clinic_admin";
   const isLabTechnician = normalizeAppRole(role) === "lab_technician";
   const isPatient = normalizeAppRole(role) === "patient";
+  const isDoctor = normalizeAppRole(role) === "doctor";
+  const isIndependentDoctor =
+    isDoctor &&
+    String((user as { doctor_type?: string } | null)?.doctor_type || "")
+      .trim()
+      .toLowerCase() === "independent_doctor";
+  const isProviderWalletUser = isClinicAdmin || isIndependentDoctor;
+
   const { isSidebarOpen, toggleSidebar } = useSidebarToggle();
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>("");
   const [profileFullName, setProfileFullName] = useState<string>("");
@@ -124,12 +147,31 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   const [planError, setPlanError] = useState("");
   const [walletBalance, setWalletBalance] = useState(0);
   const [isWalletLoading, setIsWalletLoading] = useState(false);
+  const [providerWalletBalance, setProviderWalletBalance] = useState<number | null>(null);
+  const [isProviderWalletLoading, setIsProviderWalletLoading] = useState(false);
   const [isWalletDialogOpen, setIsWalletDialogOpen] = useState(false);
+  const [walletDialogMode, setWalletDialogMode] =
+    useState<"recharge" | "transfer">("recharge");
   const [walletRechargeAmount, setWalletRechargeAmount] = useState("500");
   const [walletAmountTouched, setWalletAmountTouched] = useState(false);
   const [walletPaymentMethod, setWalletPaymentMethod] =
     useState<WalletRechargePaymentMethod>("upi");
   const [isWalletRecharging, setIsWalletRecharging] = useState(false);
+  const [walletTransferAmount, setWalletTransferAmount] = useState("");
+  const [walletTransferMethod, setWalletTransferMethod] =
+    useState<PatientWalletPayoutMethod>("bank_transfer");
+  const [walletTransferAccountName, setWalletTransferAccountName] =
+    useState("");
+  const [walletTransferAccountNumber, setWalletTransferAccountNumber] =
+    useState("");
+  const [walletTransferIfsc, setWalletTransferIfsc] = useState("");
+  const [walletTransferUpiId, setWalletTransferUpiId] = useState("");
+  const [walletTransferError, setWalletTransferError] = useState("");
+  const [isWalletTransferSubmitting, setIsWalletTransferSubmitting] =
+    useState(false);
+  const [walletPayoutRequests, setWalletPayoutRequests] = useState<
+    PatientWalletPayoutRequest[]
+  >([]);
   const objectUrlRef = useRef<string>("");
   const navigate = useNavigate();
   const location = useLocation();
@@ -148,6 +190,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   useEffect(() => {
     if (!isAuthenticated || !isPatient) {
       setWalletBalance(0);
+      setWalletPayoutRequests([]);
       return;
     }
 
@@ -156,15 +199,36 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       setIsWalletLoading(true);
       try {
         const token = getAuthToken();
-        const response = await fetch(`${API_ROOT}/wallet/balance`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result?.message || "Unable to load wallet balance");
+        const [balanceResponse, payoutResponse] = await Promise.all([
+          fetch(`${API_ROOT}/wallet/balance`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          }),
+          fetch(`${API_ROOT}/wallet/payout-requests?page=1&limit=5`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          }),
+        ]);
+        const balanceResult = await balanceResponse.json().catch(() => ({}));
+        const payoutResult = await payoutResponse.json().catch(() => ({}));
+        if (!balanceResponse.ok) {
+          throw new Error(
+            balanceResult?.message || "Unable to load wallet balance",
+          );
         }
         if (!cancelled) {
-          setWalletBalance(Number(result?.data?.balance || 0));
+          setWalletBalance(Number(balanceResult?.data?.balance || 0));
+          setWalletPayoutRequests(
+            Array.isArray(payoutResult?.data?.data)
+              ? payoutResult.data.data.map((item: any) => ({
+                  id: Number(item?.id || 0),
+                  requested_amount: Number(item?.requested_amount || 0),
+                  payout_method: item?.payout_method || "bank_transfer",
+                  request_status: String(item?.request_status || "pending"),
+                  bank_account_number: item?.bank_account_number || null,
+                  upi_id: item?.upi_id || null,
+                  requested_at: String(item?.requested_at || ""),
+                }))
+              : [],
+          );
         }
       } catch (error) {
         if (!cancelled) {
@@ -180,6 +244,55 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       cancelled = true;
     };
   }, [isAuthenticated, isPatient, user?.id]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isProviderWalletUser) {
+      setProviderWalletBalance(null);
+      return;
+    }
+
+    let cancelled = false;
+    const loadProviderWallet = async () => {
+      setIsProviderWalletLoading(true);
+      try {
+        const summary = await fetchProviderWalletSummary();
+        if (!cancelled) {
+          setProviderWalletBalance(summary.available_balance);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.warn("Unable to load provider wallet summary.", error);
+        }
+      } finally {
+        if (!cancelled) setIsProviderWalletLoading(false);
+      }
+    };
+
+    void loadProviderWallet();
+
+    const handleProviderWalletUpdated = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ available_balance?: number }>
+      ).detail;
+      if (typeof detail?.available_balance === "number") {
+        setProviderWalletBalance(detail.available_balance);
+      } else {
+        void loadProviderWallet();
+      }
+    };
+
+    window.addEventListener(
+      "orbodoc:provider-wallet-updated",
+      handleProviderWalletUpdated,
+    );
+    return () => {
+      cancelled = true;
+      window.removeEventListener(
+        "orbodoc:provider-wallet-updated",
+        handleProviderWalletUpdated,
+      );
+    };
+  }, [isAuthenticated, isProviderWalletUser, user?.id, location.pathname]);
 
   useEffect(() => {
     const handleProfileUpdated = (event: Event) => {
@@ -305,8 +418,6 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   };
 
   const handleVideoCallingChange = async (enabled: boolean) => {
-    if (isUpdatingVideoCalling || !canManageVideoCalling) return;
-    const token = getAuthToken();
     if (!token) return;
 
     setIsUpdatingVideoCalling(true);
@@ -466,6 +577,111 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
     }
   };
 
+  const resetWalletTransferForm = () => {
+    setWalletTransferAmount("");
+    setWalletTransferMethod("bank_transfer");
+    setWalletTransferAccountName("");
+    setWalletTransferAccountNumber("");
+    setWalletTransferIfsc("");
+    setWalletTransferUpiId("");
+    setWalletTransferError("");
+  };
+
+  const handleWalletTransferRequest = async () => {
+    const amount = Number(walletTransferAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setWalletTransferError("Enter a valid transfer amount.");
+      return;
+    }
+    if (amount > walletBalance) {
+      setWalletTransferError("Transfer amount is greater than wallet balance.");
+      return;
+    }
+    if (
+      walletTransferMethod === "bank_transfer" &&
+      (!walletTransferAccountName.trim() ||
+        !walletTransferAccountNumber.trim() ||
+        !walletTransferIfsc.trim())
+    ) {
+      setWalletTransferError(
+        "Account holder name, bank account number, and IFSC are required.",
+      );
+      return;
+    }
+    if (walletTransferMethod === "upi" && !walletTransferUpiId.trim()) {
+      setWalletTransferError("UPI ID is required.");
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      setWalletTransferError("Please login again to continue.");
+      return;
+    }
+
+    setIsWalletTransferSubmitting(true);
+    setWalletTransferError("");
+    try {
+      const response = await fetch(`${API_ROOT}/wallet/payout-requests`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount,
+          payout_method: walletTransferMethod,
+          account_holder_name: walletTransferAccountName.trim(),
+          bank_account_number: walletTransferAccountNumber.trim(),
+          ifsc_code: walletTransferIfsc.trim().toUpperCase(),
+          upi_id: walletTransferUpiId.trim(),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message || "Failed to create transfer request");
+      }
+
+      setWalletBalance(Number(result?.data?.balance || 0));
+      resetWalletTransferForm();
+      setWalletDialogMode("transfer");
+      toast({
+        title: "Transfer request submitted",
+        description:
+          "Your wallet transfer request has been created successfully.",
+      });
+
+      const payoutResponse = await fetch(
+        `${API_ROOT}/wallet/payout-requests?page=1&limit=5`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const payoutResult = await payoutResponse.json().catch(() => ({}));
+      if (payoutResponse.ok && Array.isArray(payoutResult?.data?.data)) {
+        setWalletPayoutRequests(
+          payoutResult.data.data.map((item: any) => ({
+            id: Number(item?.id || 0),
+            requested_amount: Number(item?.requested_amount || 0),
+            payout_method: item?.payout_method || "bank_transfer",
+            request_status: String(item?.request_status || "pending"),
+            bank_account_number: item?.bank_account_number || null,
+            upi_id: item?.upi_id || null,
+            requested_at: String(item?.requested_at || ""),
+          })),
+        );
+      }
+    } catch (error) {
+      setWalletTransferError(
+        error instanceof Error
+          ? error.message
+          : "Failed to create transfer request",
+      );
+    } finally {
+      setIsWalletTransferSubmitting(false);
+    }
+  };
+
   const getInitials = (name: string) => {
     if (!name) return "U";
     return name
@@ -568,6 +784,41 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                         {isWalletLoading
                           ? "Loading..."
                           : formatWalletBalance(walletBalance)}
+                      </span>
+                    </span>
+                  </span>
+                </Button>
+              )}
+
+              {isProviderWalletUser && (
+                <Button
+                  type="button"
+                  permissionIgnore
+                  variant="outline"
+                  onClick={() => navigate("/wallet")}
+                  className={`group relative h-11 overflow-hidden rounded-full border-emerald-200/80 bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 px-2.5 text-emerald-900 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/15 dark:border-emerald-800/70 dark:from-emerald-950/50 dark:via-teal-950/40 dark:to-cyan-950/40 dark:text-emerald-100 sm:px-3.5 ${
+                    location.pathname === "/wallet"
+                      ? "border-emerald-500/80 ring-2 ring-emerald-500/20"
+                      : ""
+                  }`}
+                  aria-label="View wallet"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-5 -top-8 h-16 w-16 rounded-full bg-emerald-300/25 blur-xl transition-transform duration-500 group-hover:scale-150"
+                  />
+                  <span className="relative flex items-center gap-2">
+                    <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25">
+                      <WalletCards className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" />
+                    </span>
+                    <span className="hidden text-left sm:block">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-700/80 dark:text-emerald-300/80">
+                        Wallet
+                      </span>
+                      <span className="block text-xs font-bold leading-tight">
+                        {isProviderWalletLoading
+                          ? "Loading..."
+                          : formatWalletBalance(providerWalletBalance ?? 0)}
                       </span>
                     </span>
                   </span>
@@ -719,168 +970,391 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                 </DialogDescription>
               </DialogHeader>
 
-              <form
-                noValidate
-                className="space-y-5 bg-background p-4 sm:p-6"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleWalletRecharge();
-                }}
-              >
-                <div className="space-y-2">
-                  <Label htmlFor="header_wallet_amount">
-                    Recharge amount{" "}
-                    <span className="text-destructive" aria-hidden="true">
-                      *
-                    </span>
-                  </Label>
-                  <div className="relative">
-                    <IndianRupee className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="header_wallet_amount"
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={walletRechargeAmount}
-                      onChange={(event) => {
-                        const nextValue = event.target.value;
-                        if (nextValue === "") {
-                          setWalletRechargeAmount("");
-                          return;
-                        }
-                        if (
-                          /^\d+$/.test(nextValue) &&
-                          Number(nextValue) > 0
-                        ) {
-                          setWalletRechargeAmount(
-                            nextValue.replace(/^0+/, "") || "",
-                          );
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (["-", "+", "e", "E", ".", ","].includes(event.key)) {
-                          event.preventDefault();
-                        }
-                      }}
-                      onWheel={(event) => event.currentTarget.blur()}
-                      onBlur={() => setWalletAmountTouched(true)}
-                      aria-invalid={
-                        walletAmountTouched && Boolean(walletAmountError)
-                      }
-                      aria-describedby={
-                        walletAmountTouched && walletAmountError
-                          ? "header_wallet_amount_error"
-                          : undefined
-                      }
-                      required
-                      className={`h-12 pl-8 text-lg font-semibold ${
-                        walletAmountTouched && walletAmountError
-                          ? "border-destructive focus-visible:ring-destructive"
-                          : ""
-                      }`}
-                      placeholder="Enter amount"
-                      autoFocus
-                    />
-                  </div>
-                  {walletAmountTouched && walletAmountError ? (
-                    <p
-                      id="header_wallet_amount_error"
-                      role="alert"
-                      className="text-xs font-medium text-destructive"
-                    >
-                      {walletAmountError}
-                    </p>
-                  ) : null}
-                  <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
-                    {[500, 1000, 2000, 5000].map((amount) => (
-                      <Button
-                        key={amount}
-                        type="button"
-                        permissionIgnore
-                        variant={
-                          Number(walletRechargeAmount) === amount
-                            ? "default"
-                            : "outline"
-                        }
-                        className="h-9 px-2 text-xs"
-                        onClick={() => {
-                          setWalletRechargeAmount(String(amount));
-                          setWalletAmountTouched(true);
-                        }}
-                      >
-                        Rs {amount.toLocaleString("en-IN")}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                <fieldset className="space-y-2.5">
-                  <legend className="text-sm font-medium text-foreground">Payment method</legend>
-                  <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
-                    {walletPaymentMethods.map(({ value, label, description, icon: Icon }) => {
-                      const selected = walletPaymentMethod === value;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setWalletPaymentMethod(value)}
-                          className={`relative flex min-h-[74px] items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
-                            selected
-                              ? "border-teal-600 bg-teal-50 text-teal-950 ring-1 ring-teal-600 dark:bg-teal-950/35 dark:text-teal-50"
-                              : "border-border bg-background text-foreground hover:border-teal-300 hover:bg-muted/40"
-                          }`}
-                        >
-                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${selected ? "bg-teal-600 text-white" : "bg-muted text-muted-foreground"}`}>
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold">{label}</span>
-                            <span className="block text-xs text-muted-foreground">{description}</span>
-                          </span>
-                          {selected ? (
-                            <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-teal-600 text-white">
-                              <Check className="h-3 w-3" />
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
-                    <p>Razorpay securely processes the payment. Your wallet updates automatically after verification.</p>
-                  </div>
-                </fieldset>
-
-                <DialogFooter className="sticky bottom-0 -mx-4 border-t bg-background px-4 pb-1 pt-4 sm:-mx-6 sm:px-6 sm:justify-between">
+              <div className="space-y-5 bg-background p-4 sm:p-6">
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/50 p-1">
                   <Button
                     type="button"
                     permissionIgnore
-                    variant="outline"
-                    disabled={isWalletRecharging}
-                    onClick={() => {
-                      setWalletAmountTouched(false);
-                      setIsWalletDialogOpen(false);
-                    }}
+                    variant={walletDialogMode === "recharge" ? "default" : "ghost"}
+                    onClick={() => setWalletDialogMode("recharge")}
                   >
-                    Cancel
+                    Recharge
                   </Button>
                   <Button
-                    type="submit"
+                    type="button"
                     permissionIgnore
-                    disabled={isWalletRecharging}
-                    className="min-w-36 bg-teal-700 text-white hover:bg-teal-800"
+                    variant={walletDialogMode === "transfer" ? "default" : "ghost"}
+                    onClick={() => setWalletDialogMode("transfer")}
                   >
-                    {isWalletRecharging ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Plus className="mr-2 h-4 w-4" />
-                    )}
-                    {isWalletRecharging ? "Recharging..." : "Add Money"}
+                    Transfer
                   </Button>
-                </DialogFooter>
-              </form>
+                </div>
+
+                {walletDialogMode === "recharge" ? (
+                  <form
+                    noValidate
+                    className="space-y-5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void handleWalletRecharge();
+                    }}
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="header_wallet_amount">
+                        Recharge amount{" "}
+                        <span className="text-destructive" aria-hidden="true">
+                          *
+                        </span>
+                      </Label>
+                      <div className="relative">
+                        <IndianRupee className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="header_wallet_amount"
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={walletRechargeAmount}
+                          onChange={(event) => {
+                            const nextValue = event.target.value;
+                            if (nextValue === "") {
+                              setWalletRechargeAmount("");
+                              return;
+                            }
+                            if (/^\d+$/.test(nextValue) && Number(nextValue) > 0) {
+                              setWalletRechargeAmount(
+                                nextValue.replace(/^0+/, "") || "",
+                              );
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (["-", "+", "e", "E", ".", ","].includes(event.key)) {
+                              event.preventDefault();
+                            }
+                          }}
+                          onWheel={(event) => event.currentTarget.blur()}
+                          onBlur={() => setWalletAmountTouched(true)}
+                          aria-invalid={
+                            walletAmountTouched && Boolean(walletAmountError)
+                          }
+                          aria-describedby={
+                            walletAmountTouched && walletAmountError
+                              ? "header_wallet_amount_error"
+                              : undefined
+                          }
+                          required
+                          className={`h-12 pl-8 text-lg font-semibold ${
+                            walletAmountTouched && walletAmountError
+                              ? "border-destructive focus-visible:ring-destructive"
+                              : ""
+                          }`}
+                          placeholder="Enter amount"
+                          autoFocus
+                        />
+                      </div>
+                      {walletAmountTouched && walletAmountError ? (
+                        <p
+                          id="header_wallet_amount_error"
+                          role="alert"
+                          className="text-xs font-medium text-destructive"
+                        >
+                          {walletAmountError}
+                        </p>
+                      ) : null}
+                      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
+                        {[500, 1000, 2000, 5000].map((amount) => (
+                          <Button
+                            key={amount}
+                            type="button"
+                            permissionIgnore
+                            variant={
+                              Number(walletRechargeAmount) === amount
+                                ? "default"
+                                : "outline"
+                            }
+                            className="h-9 px-2 text-xs"
+                            onClick={() => {
+                              setWalletRechargeAmount(String(amount));
+                              setWalletAmountTouched(true);
+                            }}
+                          >
+                            Rs {amount.toLocaleString("en-IN")}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <fieldset className="space-y-2.5">
+                      <legend className="text-sm font-medium text-foreground">
+                        Payment method
+                      </legend>
+                      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+                        {walletPaymentMethods.map(
+                          ({ value, label, description, icon: Icon }) => {
+                            const selected = walletPaymentMethod === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setWalletPaymentMethod(value)}
+                                className={`relative flex min-h-[74px] items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                                  selected
+                                    ? "border-teal-600 bg-teal-50 text-teal-950 ring-1 ring-teal-600 dark:bg-teal-950/35 dark:text-teal-50"
+                                    : "border-border bg-background text-foreground hover:border-teal-300 hover:bg-muted/40"
+                                }`}
+                              >
+                                <span
+                                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${
+                                    selected
+                                      ? "bg-teal-600 text-white"
+                                      : "bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold">
+                                    {label}
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground">
+                                    {description}
+                                  </span>
+                                </span>
+                                {selected ? (
+                                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-teal-600 text-white">
+                                    <Check className="h-3 w-3" />
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          },
+                        )}
+                      </div>
+                      <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+                        <p>
+                          Razorpay securely processes the payment. Your wallet updates automatically after verification.
+                        </p>
+                      </div>
+                    </fieldset>
+
+                    <DialogFooter className="sticky bottom-0 -mx-4 border-t bg-background px-4 pb-1 pt-4 sm:-mx-6 sm:px-6 sm:justify-between">
+                      <Button
+                        type="button"
+                        permissionIgnore
+                        variant="outline"
+                        disabled={isWalletRecharging}
+                        onClick={() => {
+                          setWalletAmountTouched(false);
+                          setIsWalletDialogOpen(false);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        permissionIgnore
+                        disabled={isWalletRecharging}
+                        className="min-w-36 bg-teal-700 text-white hover:bg-teal-800"
+                      >
+                        {isWalletRecharging ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Plus className="mr-2 h-4 w-4" />
+                        )}
+                        {isWalletRecharging ? "Recharging..." : "Add Money"}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                ) : (
+                  <div className="space-y-5">
+                    <div className="space-y-2">
+                      <Label htmlFor="wallet_transfer_amount">Transfer amount</Label>
+                      <Input
+                        id="wallet_transfer_amount"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={walletTransferAmount}
+                        onChange={(event) => setWalletTransferAmount(event.target.value)}
+                        placeholder="Enter transfer amount"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Transfer method</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          type="button"
+                          permissionIgnore
+                          variant={
+                            walletTransferMethod === "bank_transfer"
+                              ? "default"
+                              : "outline"
+                          }
+                          onClick={() => setWalletTransferMethod("bank_transfer")}
+                        >
+                          Bank Transfer
+                        </Button>
+                        <Button
+                          type="button"
+                          permissionIgnore
+                          variant={
+                            walletTransferMethod === "upi"
+                              ? "default"
+                              : "outline"
+                          }
+                          onClick={() => setWalletTransferMethod("upi")}
+                        >
+                          UPI
+                        </Button>
+                      </div>
+                    </div>
+
+                    {walletTransferMethod === "bank_transfer" ? (
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="wallet_transfer_account_name">
+                            Account holder name
+                          </Label>
+                          <Input
+                            id="wallet_transfer_account_name"
+                            value={walletTransferAccountName}
+                            onChange={(event) =>
+                              setWalletTransferAccountName(event.target.value)
+                            }
+                            placeholder="Account holder name"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="wallet_transfer_account_number">
+                            Bank account number
+                          </Label>
+                          <Input
+                            id="wallet_transfer_account_number"
+                            value={walletTransferAccountNumber}
+                            onChange={(event) =>
+                              setWalletTransferAccountNumber(event.target.value)
+                            }
+                            placeholder="Bank account number"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="wallet_transfer_ifsc">IFSC code</Label>
+                          <Input
+                            id="wallet_transfer_ifsc"
+                            value={walletTransferIfsc}
+                            onChange={(event) =>
+                              setWalletTransferIfsc(
+                                event.target.value.toUpperCase(),
+                              )
+                            }
+                            placeholder="IFSC code"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <Label htmlFor="wallet_transfer_upi">UPI ID</Label>
+                        <Input
+                          id="wallet_transfer_upi"
+                          value={walletTransferUpiId}
+                          onChange={(event) =>
+                            setWalletTransferUpiId(event.target.value)
+                          }
+                          placeholder="name@bank"
+                        />
+                      </div>
+                    )}
+
+                    {walletTransferError ? (
+                      <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                        {walletTransferError}
+                      </div>
+                    ) : null}
+
+                    <div className="space-y-2 rounded-xl border border-border/60 bg-muted/30 p-3">
+                      <p className="text-sm font-semibold text-foreground">
+                        Recent transfer requests
+                      </p>
+                      {walletPayoutRequests.length > 0 ? (
+                        <div className="space-y-2">
+                          {walletPayoutRequests.map((request) => (
+                            <div
+                              key={request.id}
+                              className="flex items-center justify-between rounded-lg border border-border/60 bg-background px-3 py-2"
+                            >
+                              <div>
+                                <p className="text-sm font-medium text-foreground">
+                                  {formatWalletBalance(request.requested_amount)} via{" "}
+                                  {request.payout_method === "upi"
+                                    ? "UPI"
+                                    : "Bank"}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {request.payout_method === "upi"
+                                    ? request.upi_id || "-"
+                                    : request.bank_account_number
+                                      ? `A/C ${request.bank_account_number}`
+                                      : "-"}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                                  {request.request_status}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground">
+                                  {request.requested_at
+                                    ? new Intl.DateTimeFormat("en-IN", {
+                                        dateStyle: "medium",
+                                        timeStyle: "short",
+                                      }).format(new Date(request.requested_at))
+                                    : "-"}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          No transfer requests yet.
+                        </p>
+                      )}
+                    </div>
+
+                    <DialogFooter className="sticky bottom-0 -mx-4 border-t bg-background px-4 pb-1 pt-4 sm:-mx-6 sm:px-6 sm:justify-between">
+                      <Button
+                        type="button"
+                        permissionIgnore
+                        variant="outline"
+                        disabled={isWalletTransferSubmitting}
+                        onClick={() => {
+                          resetWalletTransferForm();
+                          setIsWalletDialogOpen(false);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        permissionIgnore
+                        disabled={isWalletTransferSubmitting}
+                        className="min-w-36 bg-teal-700 text-white hover:bg-teal-800"
+                        onClick={() => void handleWalletTransferRequest()}
+                      >
+                        {isWalletTransferSubmitting ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <Landmark className="mr-2 h-4 w-4" />
+                        )}
+                        {isWalletTransferSubmitting
+                          ? "Requesting..."
+                          : "Request Transfer"}
+                      </Button>
+                    </DialogFooter>
+                  </div>
+                )}
+              </div>
             </DialogContent>
           </Dialog>
         )}

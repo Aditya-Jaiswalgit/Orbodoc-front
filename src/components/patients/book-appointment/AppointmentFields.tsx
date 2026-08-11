@@ -1,12 +1,15 @@
 import { format } from "date-fns";
 import {
   Calendar as CalendarIcon,
+  Camera,
   Check,
   ChevronsUpDown,
   Clock,
   IndianRupee,
   Monitor,
   Stethoscope,
+  Upload,
+  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +33,27 @@ const getStartOfToday = () => {
   return today;
 };
 
+const parseAvailableDayTokens = (value: string | undefined) =>
+  String(value || "")
+    .split(/[\s,\/\-]+/)
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+
+const isDateAllowedForSchedule = (date: Date, availableDays: string | undefined) => {
+  const tokens = parseAvailableDayTokens(availableDays);
+  if (!tokens.length) return true;
+
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
+  const fullWeekday = date.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
+
+  return tokens.some((token) =>
+    token === weekday ||
+    token === fullWeekday ||
+    weekday.startsWith(token) ||
+    token.startsWith(weekday),
+  );
+};
+
 type AppointmentFieldsProps = {
   availableSlots: string[];
   consultationMode: ConsultationMode;
@@ -48,6 +72,8 @@ type AppointmentFieldsProps = {
   selectedDoctor: string;
   selectedDoctorInfo?: DoctorOption;
   selectedTime: string;
+  patientPhotoFile?: File | null;
+  setPatientPhotoFile?: (file: File | null) => void;
   setConsultationMode: (value: ConsultationMode) => void;
   setDoctorPopoverOpen: (value: boolean) => void;
   setDoctorSearch: (value: string) => void;
@@ -222,7 +248,11 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
               captionLayout="dropdown"
               fromYear={new Date().getFullYear()}
               toYear={new Date().getFullYear() + 10}
-              disabled={(date) => date < getStartOfToday()}
+              disabled={(date) => {
+                if (date < getStartOfToday()) return true;
+                if (!props.selectedDoctorInfo?.availableDays) return false;
+                return !isDateAllowedForSchedule(date, props.selectedDoctorInfo.availableDays);
+              }}
               initialFocus
             />
           </PopoverContent>

@@ -55,9 +55,11 @@ import {
   MoreVertical,
   Printer,
   Receipt,
+  User,
   Video,
   X,
 } from "lucide-react";
+import { API_ROOT } from "@/config/api";
 import { PAGINATION_VISIBILITY_THRESHOLD } from "@/config/pagination";
 import { columnDefinitions } from "./constants";
 import { cleanDisplayName, formatDisplayDate } from "./utils";
@@ -430,8 +432,23 @@ export function AppointmentsSection(props: any) {
                     >
                       {visibleColumns.has("patient_name") ? (
                         <TableCell>
-                          <div className="font-medium text-foreground">
-                            {cleanDisplayName(item.patient_name) || "-"}
+                          <div className="flex items-center gap-2.5 font-medium text-foreground">
+                            {item.patient_photo_url ? (
+                              <img
+                                src={
+                                  item.patient_photo_url.startsWith("http")
+                                    ? item.patient_photo_url
+                                    : `${API_ROOT}/${item.patient_photo_url.replace(/^\//, "")}`
+                                }
+                                alt={item.patient_name || "Patient"}
+                                className="h-8 w-8 shrink-0 rounded-full object-cover border"
+                              />
+                            ) : (
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <User className="h-4 w-4" />
+                              </div>
+                            )}
+                            <span>{cleanDisplayName(item.patient_name) || "-"}</span>
                           </div>
                         </TableCell>
                       ) : null}

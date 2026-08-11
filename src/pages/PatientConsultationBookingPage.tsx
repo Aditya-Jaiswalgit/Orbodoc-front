@@ -96,6 +96,7 @@ export default function PatientConsultationBookingPage() {
             doctor.consultation_fee == null ? 0 : Number(doctor.consultation_fee),
           videoRatePerMinute:
             doctor.video_rate_per_minute == null ? 0 : Number(doctor.video_rate_per_minute),
+          availableDays: String(doctor.available_days ?? doctor.availableDays ?? ""),
         }));
 
         if (!active) return;
