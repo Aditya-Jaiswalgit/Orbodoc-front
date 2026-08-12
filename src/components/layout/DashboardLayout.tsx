@@ -435,7 +435,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       const response = await fetch(`${API_ROOT}/auth/profile`, {
         method: "PUT",
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${authToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ is_video_enabled: enabled ? 1 : 0 }),
@@ -635,7 +635,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       const response = await fetch(`${API_ROOT}/wallet/payout-requests`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${authToken}`,
+          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
