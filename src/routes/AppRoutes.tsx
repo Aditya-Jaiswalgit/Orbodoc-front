@@ -39,7 +39,10 @@ import VideoServicesPage from "@/pages/consultation/VideoServicesPage";
 import PatientVideoServicesPage from "@/pages/consultation/PatientVideoServicesPage";
 import { AppStartupLoader } from "@/components/loading/BrandedLoaders";
 import { PublicLabTestsPage, PublicVideoConsultationPage } from "@/pages/PublicServicePages";
+import FeatureDetailPage from "@/pages/FeatureDetailPage";
+import FeaturesPage from "@/pages/Features";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ProviderWalletPage } from "@/features/provider-wallet/pages/ProviderWalletPage";
 
 const LoadingScreen = () => <AppStartupLoader />;
 
@@ -108,6 +111,8 @@ export const AppRoutes = () => (
     <Route path="/contact" element={<ContactPage />} />
     <Route path="/video-consultation" element={<PublicVideoConsultationPage />} />
     <Route path="/lab-tests" element={<PublicLabTestsPage />} />
+    <Route path="/features" element={<FeaturesPage />} />
+    <Route path="/features/:featureSlug" element={<FeatureDetailPage />} />
     <Route path="/login" element={<PublicRoute><SignupPage /></PublicRoute>} />
     <Route path="/plans" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
     <Route path="/register/plan" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
@@ -159,6 +164,7 @@ export const AppRoutes = () => (
     <Route path="/medicines" element={<ProtectedRoute><MedicinesPage /></ProtectedRoute>} />
     <Route path="/billing/medicine" element={<ProtectedRoute><MedicineBillsPage /></ProtectedRoute>} />
     <Route path="/billing/treatment" element={<ProtectedRoute><TreatmentBills /></ProtectedRoute>} />
+    <Route path="/wallet" element={<ProtectedRoute><ProviderWalletPage /></ProtectedRoute>} />
     <Route path="/lab/tests" element={<ProtectedRoute><LabManagementPage /></ProtectedRoute>} />
     <Route path="/lab/management" element={<ProtectedRoute><LabProfileManagementPage /></ProtectedRoute>} />
     <Route path="/lab/catalog" element={<ProtectedRoute><LabCatalogPage /></ProtectedRoute>} />

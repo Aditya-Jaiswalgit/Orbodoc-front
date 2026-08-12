@@ -150,9 +150,7 @@ export function AppSidebar() {
     }
     return branding.clinicName;
   }, [branding.clinicName, navigation.normalizedRole, normalizedUser]);
-  const sidebarLogo = navigation.normalizedRole === "doctor"
-    ? ""
-    : branding.clinicLogoPreviewUrl;
+  const sidebarLogo = branding.clinicLogoPreviewUrl;
 
   const handleNavClick = () => {
     if (window.innerWidth < 1024) {

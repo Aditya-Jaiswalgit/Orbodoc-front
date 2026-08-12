@@ -126,9 +126,11 @@ export function useSignupPage() {
   const validateRegistration = () => {
     const nextErrors: RegistrationErrors = {
       clinic_name: validateRequiredField(registrationForm.clinic_name, "Clinic name is required"),
-      clinic_phone: registrationForm.clinic_phone.trim() && !isTenDigitPhone(registrationForm.clinic_phone)
+      clinic_phone:
+        validateRequiredField(registrationForm.clinic_phone, "Clinic phone is required") ||
+        (!isTenDigitPhone(registrationForm.clinic_phone)
           ? TEN_DIGIT_PHONE_MESSAGE
-          : "",
+          : ""),
       clinic_email:
         registrationForm.clinic_email.trim() &&
         validateRequiredEmail(registrationForm.clinic_email) === INVALID_EMAIL_MESSAGE
@@ -136,9 +138,11 @@ export function useSignupPage() {
           : "",
       owner_name: validateRequiredField(registrationForm.owner_name, "Full name is required"),
       owner_email: validateRequiredEmail(registrationForm.owner_email),
-      owner_phone: registrationForm.owner_phone.trim() && !isTenDigitPhone(registrationForm.owner_phone)
+      owner_phone:
+        validateRequiredField(registrationForm.owner_phone, "Phone number is required") ||
+        (!isTenDigitPhone(registrationForm.owner_phone)
           ? TEN_DIGIT_PHONE_MESSAGE
-          : "",
+          : ""),
       owner_password: validatePasswordLength(registrationForm.owner_password),
       owner_confirm_password:
         validateRequiredField(registrationForm.owner_confirm_password, "Confirm password is required") ||

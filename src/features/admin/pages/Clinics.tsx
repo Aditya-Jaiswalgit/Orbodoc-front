@@ -488,7 +488,7 @@ const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 export default function Clinics() {
   const perm = useObjectPermission("clinics");
   const { canCreate, showUpgradeHint } = useClinicCreatePermission();
-  const { activeClinicId, switchClinic } = useAuth();
+  const { activeClinicId, switchClinic, refreshClinics } = useAuth();
   const canManageActions = perm.canEdit || perm.canDelete;
   const navigate = useNavigate();
   const location = useLocation();
@@ -1081,19 +1081,36 @@ export default function Clinics() {
     try {
       const token =
         sessionStorage.getItem("token") || sessionStorage.getItem("token");
-      const response = await fetch(
-        `${API_ROOT}/dashboard?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
+      const headers = { Authorization: `Bearer ${token}` };
+      const [response, completedResponse] = await Promise.all([
+        fetch(
+          `${API_ROOT}/dashboard?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}`,
+          { headers },
+        ),
+        fetch(
+          `${API_ROOT}/appointments?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}&status=completed&page=1&limit=1`,
+          { headers },
+        ),
+      ]);
       const result = await response.json();
       if (!response.ok || !result?.success) {
         throw new Error(result?.message || "Failed to load clinic dashboard");
       }
-      setClinicDashboardStats(result?.data?.stats ?? null);
+
+      const completedResult = await completedResponse.json().catch(() => null);
+      const completedCount =
+        completedResponse.ok && completedResult?.success
+          ? Number(completedResult?.data?.total || 0)
+          : Number(result?.data?.stats?.completed_today || 0);
+
+      setClinicDashboardStats(
+        result?.data?.stats
+          ? {
+              ...result.data.stats,
+              completed_today: completedCount,
+            }
+          : null,
+      );
     } catch (error) {
       console.error("Error fetching clinic dashboard:", error);
       setClinicDashboardStats(null);
@@ -2172,6 +2189,16 @@ export default function Clinics() {
         description: `Clinic "${data.name}" updated successfully`,
       });
 
+      await refreshClinics().catch(() => undefined);
+      window.dispatchEvent(
+        new CustomEvent("orbodoc:clinic-branding-updated", {
+          detail: {
+            clinicId: selectedClinic.id,
+            logoUrl: data.logo_url || "",
+          },
+        }),
+      );
+
       setIsEditClinicOpen(false);
       setSelectedClinic(null);
       editClinicForm.reset();
@@ -2330,7 +2357,7 @@ export default function Clinics() {
             </div>
 
             {dashboardLoading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="clinic-performance-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((item) => (
                   <div key={item} className="h-32 animate-pulse rounded-xl border bg-muted/40" />
                 ))}
@@ -2338,7 +2365,7 @@ export default function Clinics() {
             ) : clinicDashboardStats ? (
               <div
                 key={`${selectedClinicId}-${dashboardDateValue}`}
-                className="dashboard-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                className="clinic-performance-kpi-grid dashboard-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
               >
                 {[
                   {

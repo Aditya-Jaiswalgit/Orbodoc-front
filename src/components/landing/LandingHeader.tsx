@@ -128,20 +128,20 @@ function LandingMenuPill({
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const sections = navItems
-      .map((item) => ({
-        target: item.target,
-        element: document.getElementById(item.target),
-      }))
-      .filter(
-        (item): item is { target: NavTarget; element: HTMLElement } =>
-          Boolean(item.element),
-      );
-
-    if (!sections.length) return;
-
     const updateActiveSection = () => {
       if (manualSelectionRef.current) return;
+
+      const sections = navItems
+        .map((item) => ({
+          target: item.target,
+          element: document.getElementById(item.target),
+        }))
+        .filter(
+          (item): item is { target: NavTarget; element: HTMLElement } =>
+            Boolean(item.element),
+        );
+
+      if (!sections.length) return;
 
       const headerOffset = 130;
       const probeLine = window.scrollY + headerOffset + window.innerHeight * 0.2;
@@ -384,7 +384,7 @@ export function LandingHeader({
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-[60] border-b border-[#d7ebe7] bg-white/90 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1 min-[375px]:px-4 sm:gap-3 sm:px-5 md:px-8 lg:px-10">
+        <div className="flex w-full items-center justify-between gap-2 px-3 py-1 min-[375px]:px-4 sm:gap-3 sm:px-5 md:px-8 lg:px-10">
           <button type="button" onClick={() => onScroll("home")} className="border-none bg-transparent p-0">
             <img src="/orbodoc.png" alt="Orbodoc" className="h-12 w-auto object-contain min-[375px]:h-14 sm:h-16 lg:h-20" />
           </button>

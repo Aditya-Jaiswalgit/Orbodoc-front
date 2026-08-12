@@ -29,11 +29,25 @@ export const patientService = {
       method: "DELETE",
     }),
 
-  createAppointment: (body: unknown) =>
-    apiFetchRaw("/appointments", {
+  createAppointment: (body: unknown) => {
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      const token =
+        sessionStorage.getItem("token") ||
+        localStorage.getItem("token") ||
+        sessionStorage.getItem("auth_token") ||
+        localStorage.getItem("auth_token");
+      const { API_ROOT } = require("@/config/api");
+      return fetch(`${API_ROOT}/appointments`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body,
+      });
+    }
+    return apiFetchRaw("/appointments", {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    });
+  },
 
   updateMedicalHistory: (patientId: string | number, body: unknown) =>
     apiFetchRaw(

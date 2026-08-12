@@ -116,7 +116,7 @@ export function RegistrationForm({
           <h3 className="mb-3 text-base font-semibold text-slate-900">Clinic Details</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
             <Field label="Clinic Name *" value={values.clinic_name} onChange={(value) => onChange("clinic_name", value)} error={errors.clinic_name} placeholder="e.g., Arogya Health Clinic" required />
-            <Field label="Clinic Phone" value={values.clinic_phone} onChange={(value) => onChange("clinic_phone", value)} error={errors.clinic_phone} placeholder="e.g., 9876543210" type="tel" />
+            <Field label="Clinic Phone" value={values.clinic_phone} onChange={(value) => onChange("clinic_phone", value)} error={errors.clinic_phone} placeholder="e.g., 9876543210" type="tel" required />
             <Field label="Clinic Email" value={values.clinic_email} onChange={(value) => onChange("clinic_email", value)} error={errors.clinic_email} placeholder="e.g., clinic@example.com" type="email" />
             <Field label="Clinic Address" value={values.clinic_address} onChange={(value) => onChange("clinic_address", value)} placeholder="e.g., 2nd Floor, MG Road" />
             <div>
@@ -157,7 +157,7 @@ export function RegistrationForm({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
             <Field label="Full Name *" value={values.owner_name} onChange={(value) => onChange("owner_name", value)} error={errors.owner_name} placeholder="e.g., Dr. Rajesh Kumar" required />
             <Field label="Email Address *" value={values.owner_email} onChange={(value) => onChange("owner_email", value)} error={errors.owner_email} placeholder="admin@yourclinic.com" type="email" required />
-            <Field label="Phone Number" value={values.owner_phone} onChange={(value) => onChange("owner_phone", value)} error={errors.owner_phone} placeholder="e.g., 9876543210" type="tel" />
+            <Field label="Phone Number" value={values.owner_phone} onChange={(value) => onChange("owner_phone", value)} error={errors.owner_phone} placeholder="e.g., 9876543210" type="tel" required />
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">Password <span className="text-red-500">*</span></label>
               <PasswordInput isVisible={showPass} onToggle={onTogglePass} value={values.owner_password} onChange={(event) => onChange("owner_password", event.target.value)} placeholder="Min. 8 characters" className={inputClassName} required minLength={8} />

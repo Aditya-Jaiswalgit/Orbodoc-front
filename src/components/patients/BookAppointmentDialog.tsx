@@ -41,6 +41,7 @@ export function BookAppointmentDialog({
   const [rechargeAmount, setRechargeAmount] = useState("");
   const [rechargeReference, setRechargeReference] = useState("");
   const [rechargeSaving, setRechargeSaving] = useState(false);
+  const [patientPhotoFile, setPatientPhotoFile] = useState<File | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     selectedDoctor?: string;
     selectedDate?: string;
@@ -140,6 +141,7 @@ export function BookAppointmentDialog({
       notes: booking.notes,
       patientId: patient.id,
       reason: booking.symptoms,
+      patientPhotoFile,
     });
 
     toast({
@@ -147,6 +149,7 @@ export function BookAppointmentDialog({
       description: `Appointment scheduled for ${patient.firstName} on ${format(booking.selectedDate, "PPP")} at ${booking.selectedTime}.`,
     });
     setFieldErrors({});
+    setPatientPhotoFile(null);
     handleDialogOpenChange(false);
   };
 
@@ -177,6 +180,8 @@ export function BookAppointmentDialog({
           <AppointmentFields
             {...booking}
             fieldErrors={fieldErrors}
+            patientPhotoFile={patientPhotoFile}
+            setPatientPhotoFile={setPatientPhotoFile}
             setSelectedDoctor={(value) => {
               setFieldErrors((current) => ({ ...current, selectedDoctor: undefined }));
               booking.setSelectedDoctor(value);

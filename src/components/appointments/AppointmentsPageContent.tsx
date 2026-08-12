@@ -78,22 +78,42 @@ export function AppointmentsPageContent() {
 
   const handlePatientBooking = async (appointmentData: AppointmentFormData) => {
     try {
-      const response = await patientService.createAppointment({
-        clinic_id: Number(
-          (user as { clinic_id?: string | number | null; clinicId?: string | number | null } | null)?.clinic_id ??
-          (user as { clinic_id?: string | number | null; clinicId?: string | number | null } | null)?.clinicId ??
-          sessionStorage.getItem("clinic_id") ??
-          1,
-        ),
-        patient_id: Number(appointmentData.patientId),
-        doctor_id: Number(appointmentData.doctorId),
-        appointment_date: format(appointmentData.appointmentDate, "yyyy-MM-dd"),
-        appointment_time: appointmentData.appointmentTime,
-        consultation_mode: appointmentData.consultationMode,
-        duration_minutes: 30,
-        reason: appointmentData.reason.trim() || null,
-        notes: appointmentData.notes.trim() || null,
-      });
+      const clinicIdVal = Number(
+        (user as { clinic_id?: string | number | null; clinicId?: string | number | null } | null)?.clinic_id ??
+        (user as { clinic_id?: string | number | null; clinicId?: string | number | null } | null)?.clinicId ??
+        sessionStorage.getItem("clinic_id") ??
+        1,
+      );
+
+      let payload: unknown;
+      if (appointmentData.patientPhotoFile) {
+        const formData = new FormData();
+        formData.append("clinic_id", String(clinicIdVal));
+        formData.append("patient_id", String(appointmentData.patientId));
+        formData.append("doctor_id", String(appointmentData.doctorId));
+        formData.append("appointment_date", format(appointmentData.appointmentDate, "yyyy-MM-dd"));
+        formData.append("appointment_time", appointmentData.appointmentTime);
+        formData.append("consultation_mode", appointmentData.consultationMode);
+        formData.append("duration_minutes", "30");
+        if (appointmentData.reason.trim()) formData.append("reason", appointmentData.reason.trim());
+        if (appointmentData.notes.trim()) formData.append("notes", appointmentData.notes.trim());
+        formData.append("patient_photo", appointmentData.patientPhotoFile);
+        payload = formData;
+      } else {
+        payload = {
+          clinic_id: clinicIdVal,
+          patient_id: Number(appointmentData.patientId),
+          doctor_id: Number(appointmentData.doctorId),
+          appointment_date: format(appointmentData.appointmentDate, "yyyy-MM-dd"),
+          appointment_time: appointmentData.appointmentTime,
+          consultation_mode: appointmentData.consultationMode,
+          duration_minutes: 30,
+          reason: appointmentData.reason.trim() || null,
+          notes: appointmentData.notes.trim() || null,
+        };
+      }
+
+      const response = await patientService.createAppointment(payload);
       const result = await response.json();
       if (!response.ok || !result?.success) {
         throw new Error(result?.message || "Failed to book appointment");
@@ -195,7 +215,29 @@ export function AppointmentsPageContent() {
                     const StatusIcon = statusUi.icon;
                     return (
                       <TableRow key={appointment.id}>
-                        <TableCell><div className="font-medium">{appointment.patient_name}</div><div className="text-xs text-muted-foreground">{appointment.patient_phone}</div></TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            {appointment.patient_photo_url ? (
+                              <img
+                                src={
+                                  appointment.patient_photo_url.startsWith("http")
+                                    ? appointment.patient_photo_url
+                                    : `${API_ROOT}/${appointment.patient_photo_url.replace(/^\//, "")}`
+                                }
+                                alt={appointment.patient_name}
+                                className="h-9 w-9 shrink-0 rounded-full object-cover border"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <User className="h-4 w-4" />
+                              </div>
+                            )}
+                            <div>
+                              <div className="font-medium">{appointment.patient_name}</div>
+                              <div className="text-xs text-muted-foreground">{appointment.patient_phone}</div>
+                            </div>
+                          </div>
+                        </TableCell>
                         <TableCell><div className="flex items-center gap-2"><Stethoscope className="h-4 w-4" /> {appointment.doctor_name}</div></TableCell>
                         <TableCell><div className="flex items-center gap-2"><Calendar className="h-4 w-4" /> {appointment.date}</div></TableCell>
                         <TableCell><div className="flex items-center gap-2"><Clock className="h-4 w-4" /> {appointment.time}</div></TableCell>

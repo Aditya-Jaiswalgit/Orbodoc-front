@@ -11,6 +11,19 @@ type DashboardClinicOption = {
   clinic_logo_url?: string | null;
 };
 
+type DashboardUser = {
+  roleName?: string;
+  role?: string;
+  activeClinicId?: string | number | null;
+  clinicId?: string | number | null;
+  clinic_id?: string | number | null;
+  clinicName?: string;
+  clinic_name?: string;
+  clinicLogo?: string | null;
+  clinic_logo_url?: string | null;
+  clinics?: DashboardClinicOption[];
+};
+
 const normalizeClinicOptions = (payload: unknown): DashboardClinicOption[] => {
   const source = Array.isArray(payload)
     ? payload
@@ -46,7 +59,7 @@ const normalizeClinicOptions = (payload: unknown): DashboardClinicOption[] => {
 };
 
 interface UseDashboardClinicStateParams {
-  user: any;
+  user: DashboardUser | null;
   role?: string | null;
   activeClinicId: string | number | null;
   assignedClinics: DashboardClinicOption[];
@@ -108,7 +121,11 @@ export const useDashboardClinicState = ({
 
   useEffect(() => {
     let mounted = true;
-    if (normalizedRole === "super_admin" || !clinicId || normalizedRole !== "clinic_admin") {
+    if (
+      normalizedRole === "super_admin" ||
+      normalizedRole === "patient" ||
+      !clinicId
+    ) {
       setClinicName("");
       setClinicLogoUrl("");
       return;
@@ -120,8 +137,10 @@ export const useDashboardClinicState = ({
     }
     const loadClinic = async () => {
       try {
-        const result = await apiRequest<any>(`/clinics/${encodeURIComponent(clinicId)}`);
-        const clinic = result?.clinic ?? result?.data?.clinic ?? result?.data ?? (Array.isArray(result) ? result[0] : null);
+        const result = await apiRequest<{ clinic?: DashboardClinicOption }>(
+          `/clinics/${encodeURIComponent(clinicId)}`,
+        );
+        const clinic = result.clinic;
         if (!mounted || !clinic) return;
         setClinicName(String(clinic.name ?? ""));
         setClinicLogoUrl(String(clinic.logo_url ?? clinic.logo ?? clinic.clinic_logo_url ?? "").trim());

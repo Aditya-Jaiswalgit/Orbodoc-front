@@ -3,21 +3,29 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import {
   ArrowUpRight,
   Users,
-  Stethoscope,
   Calendar,
+  CalendarCheck,
+  CalendarX,
   IndianRupee,
-  UserCog,
   Pill,
   TestTube,
+  WalletCards,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { fetchClinicAdminDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
-  MetricBarChartCard,
+  fetchClinicAdminDashboard,
+  fetchDashboardAppointmentChart,
+  fetchDashboardRevenue,
+  type DashboardAppointmentChartRow,
+  type DashboardRevenueRow,
+} from "@/features/dashboard/services/dashboardApi";
+import {
+  AppointmentStatusBarChartCard,
   MetricDonutChartCard,
 } from "@/features/dashboard/components/DashboardCharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageLoadingState } from "@/components/loading/BrandedLoaders";
+import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
 
 interface ClinicAdminData {
   appointments_today: number;
@@ -30,10 +38,31 @@ interface ClinicAdminData {
   pending_lab_tests: number;
 }
 
+interface MonthlyClinicData {
+  appointments: number;
+  completed: number;
+  cancelled: number;
+  revenue: number;
+  dailyStatuses: Array<{
+    name: string;
+    approved: number;
+    completed: number;
+    cancelled: number;
+  }>;
+  revenueMix: Array<{ name: string; value: number; fill: string }>;
+}
+
 const toSafeNumber = (value: unknown): number => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0));
 
 const normalizeClinicAdminData = (
   stats: Partial<ClinicAdminData> | null | undefined,
@@ -48,9 +77,90 @@ const normalizeClinicAdminData = (
   pending_lab_tests: toSafeNumber(stats?.pending_lab_tests),
 });
 
+const getDateKey = (value: string) => String(value || "").slice(0, 10);
+
+const buildMonthlyData = (
+  appointmentRows: DashboardAppointmentChartRow[],
+  revenueRows: DashboardRevenueRow[],
+  now: Date,
+): MonthlyClinicData => {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayKey = [
+    year,
+    String(month + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  const monthKey = todayKey.slice(0, 7);
+  const dailyStatusTotals = new Map<
+    string,
+    { approved: number; completed: number; cancelled: number }
+  >();
+  let appointments = 0;
+  let completed = 0;
+  let cancelled = 0;
+
+  appointmentRows.forEach((row) => {
+    const dateKey = getDateKey(row.appointment_date);
+    if (!dateKey.startsWith(monthKey)) return;
+
+    const count = toSafeNumber(row.count);
+    const status = String(row.status || "").trim().toLowerCase();
+    appointments += count;
+
+    const dateStatuses = dailyStatusTotals.get(dateKey) || {
+      approved: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+
+    if (status === "approved") dateStatuses.approved += count;
+
+    if (status === "completed" || status === "complete") {
+      completed += count;
+      dateStatuses.completed += count;
+    }
+    if (status === "cancelled" || status === "canceled") {
+      cancelled += count;
+      dateStatuses.cancelled += count;
+    }
+
+    dailyStatusTotals.set(dateKey, dateStatuses);
+  });
+
+  const currentRevenueRows = revenueRows.filter(
+    (row) => String(row.month || "").slice(0, 7) === monthKey,
+  );
+  const treatmentRevenue = currentRevenueRows
+    .filter((row) => String(row.type).toLowerCase() === "treatment")
+    .reduce((sum, row) => sum + toSafeNumber(row.revenue), 0);
+  const medicineRevenue = currentRevenueRows
+    .filter((row) => String(row.type).toLowerCase() === "medicine")
+    .reduce((sum, row) => sum + toSafeNumber(row.revenue), 0);
+
+  return {
+    appointments,
+    completed,
+    cancelled,
+    revenue: treatmentRevenue + medicineRevenue,
+    dailyStatuses: Array.from(dailyStatusTotals.entries()).map(([date, statuses]) => ({
+      name: new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(
+        new Date(`${date}T00:00:00`),
+      ),
+      ...statuses,
+    })),
+    revenueMix: [
+      { name: "Treatment", value: treatmentRevenue, fill: "hsl(var(--primary))" },
+      { name: "Medicine", value: medicineRevenue, fill: "hsl(var(--success))" },
+    ],
+  };
+};
+
 export function ClinicAdminDashboard() {
   const { user, activeClinicId } = useAuth();
   const [data, setData] = useState<ClinicAdminData | null>(null);
+  const [monthlyData, setMonthlyData] = useState<MonthlyClinicData | null>(null);
+  const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,8 +174,23 @@ export function ClinicAdminDashboard() {
               (user as { clinicId?: string | number | null } | null)?.clinicId ??
               "1",
           ).trim() || "1";
-        const dashboard = await fetchClinicAdminDashboard(clinicId);
+
+        const now = new Date();
+        const [dashboard, wallet, appointmentChart, revenueSummary] = await Promise.all([
+          fetchClinicAdminDashboard(clinicId),
+          fetchProviderWalletSummary(),
+          fetchDashboardAppointmentChart(clinicId),
+          fetchDashboardRevenue(clinicId, 1),
+        ]);
         setData(normalizeClinicAdminData(dashboard?.stats));
+        setWalletBalance(Number(wallet?.available_balance || 0));
+        setMonthlyData(
+          buildMonthlyData(
+            appointmentChart?.appointmentStats || [],
+            revenueSummary?.revenue || [],
+            now,
+          ),
+        );
       } catch (error) {
         console.error("Error fetching clinic admin data:", error);
       } finally {
@@ -76,11 +201,11 @@ export function ClinicAdminDashboard() {
     void fetchData();
   }, [activeClinicId, user]);
 
-  if (loading && !data) {
+  if (loading && (!data || !monthlyData)) {
     return <PageLoadingState label="Loading clinic dashboard..." />;
   }
 
-  if (!data) {
+  if (!data || !monthlyData) {
     return (
       <div className="text-center p-8 text-muted-foreground">
         No data available
@@ -88,30 +213,17 @@ export function ClinicAdminDashboard() {
     );
   }
 
-  const totalRevenueToday =
-    Number(data.treatment_revenue_today || 0) +
-    Number(data.medicine_revenue_today || 0);
-
-  const keyMetricsData = [
-    { name: "Appointments", value: data.appointments_today },
-    { name: "Completed", value: data.completed_today },
-    { name: "Cancelled", value: data.cancelled_today },
-    { name: "Revenue", value: totalRevenueToday },
-  ];
-
-  const operationsMixData = [
-    { name: "Active Patients", value: data.total_active_patients },
-    { name: "Low Stock Meds", value: data.low_stock_medicines },
-    { name: "Pending Lab", value: data.pending_lab_tests },
-    { name: "Completed", value: data.completed_today },
-  ];
+  const monthLabel = new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
 
   const operationLinks = [
     {
-      label: "Completed Today",
-      value: data.completed_today,
-      to: "/appointments",
-      icon: UserCog,
+      label: "Active Patients",
+      value: data.total_active_patients,
+      to: "/patients",
+      icon: Users,
       iconClassName: "text-primary bg-primary/10",
     },
     {
@@ -129,43 +241,47 @@ export function ClinicAdminDashboard() {
       iconClassName: "text-warning bg-warning/10",
     },
     {
-      label: "Medicine Revenue Today",
-      value: `Rs. ${Number(data.medicine_revenue_today || 0).toFixed(2)}`,
-      to: "/billing/medicine",
-      icon: IndianRupee,
+      label: "Wallet Overview",
+      value: formatCurrency(walletBalance),
+      to: "/wallet",
+      icon: WalletCards,
       iconClassName: "text-cyan-700 bg-cyan-500/10",
     },
   ];
 
   return (
     <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-foreground">Monthly Performance</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Month-to-date results for {monthLabel}</p>
+      </div>
       <div className="dashboard-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Active Patients"
-          value={data.total_active_patients.toString()}
-          icon={<Users className="w-6 h-6" />}
-          iconClassName="bg-primary/10 text-primary"
-          to="/patients"
+          title="Appointments This Month"
+          value={monthlyData.appointments.toString()}
+          icon={<Calendar className="w-6 h-6" />}
+          iconClassName="bg-cyan-500/10 text-cyan-700"
+          to="/appointments"
         />
         <StatCard
-          title="Today's Appointments"
-          value={data.appointments_today.toString()}
-          icon={<Stethoscope className="w-6 h-6" />}
+          title="Completed This Month"
+          value={monthlyData.completed.toString()}
+          icon={<CalendarCheck className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
           to="/appointments"
         />
         <StatCard
-          title="Pending Lab Tests"
-          value={data.pending_lab_tests.toString()}
-          icon={<Calendar className="w-6 h-6" />}
-          iconClassName="bg-warning/10 text-warning"
-          to="/lab/tests"
+          title="Cancelled This Month"
+          value={monthlyData.cancelled.toString()}
+          icon={<CalendarX className="w-6 h-6" />}
+          iconClassName="bg-destructive/10 text-destructive"
+          to="/appointments"
         />
         <StatCard
-          title="Today's Revenue"
-          value={`Rs. ${totalRevenueToday.toFixed(2)}`}
+          title="Revenue This Month"
+          value={formatCurrency(monthlyData.revenue)}
           icon={<IndianRupee className="w-6 h-6" />}
-          iconClassName="bg-accent text-accent-foreground"
+          iconClassName="bg-violet-500/10 text-violet-600"
           to="/billing/treatment"
         />
       </div>
@@ -174,7 +290,7 @@ export function ClinicAdminDashboard() {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Operations Overview</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Select any tile to manage that workflow.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Live clinic status and quick access.</p>
           </div>
           <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">Quick access</span>
         </div>
@@ -205,8 +321,14 @@ export function ClinicAdminDashboard() {
       </div>
 
       <div className="dashboard-chart-grid grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-        <MetricBarChartCard title="Operational Metrics" data={keyMetricsData} />
-        <MetricDonutChartCard title="Operations Mix" data={operationsMixData} />
+        <AppointmentStatusBarChartCard
+          title="Daily Appointment Status This Month"
+          data={monthlyData.dailyStatuses}
+        />
+        <MetricDonutChartCard
+          title="Monthly Revenue Mix"
+          data={monthlyData.revenueMix}
+        />
       </div>
     </div>
   );

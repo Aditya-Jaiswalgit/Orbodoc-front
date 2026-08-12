@@ -342,6 +342,7 @@ export default function BookAppointment() {
 
   // Prescription state
   const [prescriptionModalOpen, setPrescriptionModalOpen] = useState(false);
+  const [patientPhotoFile, setPatientPhotoFile] = useState<File | null>(null);
   const [editingPrescriptionId, setEditingPrescriptionId] = useState<
     string | null
   >(null);
@@ -1323,6 +1324,7 @@ export default function BookAppointment() {
     setSelectedAppointmentId(appointmentId);
     setPrescriptionModalOpen(true);
     setEditingPrescriptionId(null);
+    setPatientPhotoFile(null);
     setPrescriptionData({
       clinic_id: Number(appointment.clinic_id) || parseInt(effectiveClinicId) || 1,
       appointment_id: appointmentId,
@@ -1816,9 +1818,44 @@ export default function BookAppointment() {
       if (!response.ok || !result.success)
         throw new Error(result.message || "Failed to save prescription");
 
-      // Auto-complete appointment once prescription is created/updated.
       const appointmentIdToComplete =
         prescriptionData.appointment_id || selectedAppointmentId;
+
+      const authToken =
+        token ||
+        sessionStorage.getItem("token") ||
+        localStorage.getItem("token") ||
+        sessionStorage.getItem("auth_token") ||
+        localStorage.getItem("auth_token");
+
+      if (patientPhotoFile && appointmentIdToComplete) {
+        try {
+          const photoFormData = new FormData();
+          photoFormData.append("patient_photo", patientPhotoFile);
+          const photoRes = await fetch(
+            `${API_ROOT}/appointments/${appointmentIdToComplete}/photo`,
+            {
+              method: "POST",
+              headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+              body: photoFormData,
+            },
+          );
+          const photoResult = await photoRes.json().catch(() => ({}));
+          if (!photoRes.ok || !photoResult?.success) {
+            console.error("Photo upload error:", photoResult);
+          } else {
+            toast({
+              title: "Success",
+              description: "Patient photo uploaded successfully",
+            });
+          }
+        } catch (photoErr) {
+          console.error("Failed to upload patient photo for appointment:", photoErr);
+        } finally {
+          setPatientPhotoFile(null);
+        }
+      }
+
       if (appointmentIdToComplete) {
         try {
           const statusResponse = await fetch(
@@ -1826,34 +1863,27 @@ export default function BookAppointment() {
             {
               method: "PATCH",
               headers: {
-                Authorization: `Bearer ${token}`,
+                Authorization: `Bearer ${authToken}`,
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({ status: "complete" }),
             },
           );
 
-          const statusResult = await statusResponse.json();
+          const statusResult = await statusResponse.json().catch(() => ({}));
 
-          if (!statusResponse.ok || !statusResult.success) {
-            throw new Error(statusResult.message || "Failed to update status");
+          if (statusResponse.ok && statusResult.success) {
+            toast({
+              title: "Success",
+              description: "Appointment marked completed",
+            });
           }
-
-          toast({
-            title: "Success",
-            description: "Appointment marked completed",
-          });
-
-          fetchAppointments();
         } catch (error) {
-          toast({
-            title: "Error",
-            description:
-              (error as Error).message || "Failed to complete appointment",
-            variant: "destructive",
-          });
+          console.error("Failed to update appointment status:", error);
         }
       }
+
+      await fetchAppointments();
 
       toast({
         title: "Success",
@@ -1865,7 +1895,6 @@ export default function BookAppointment() {
       });
       setPrescriptionModalOpen(false);
       resetPrescriptionForm();
-      fetchAppointments();
     } catch (error) {
       console.error("Prescription save error:", error);
       toast({
@@ -2312,7 +2341,7 @@ export default function BookAppointment() {
       <div className="space-y-6">
         <AppointmentsSection appointmentAccess={appointmentAccess} prescriptionAccess={prescriptionAccess} clinicOptions={clinicOptions} appointmentClinicFilter={appointmentClinicFilter} setAppointmentClinicFilter={handleAppointmentClinicFilterChange} selectedClinicId={selectedClinicId} setSelectedClinicId={setSelectedClinicId} currentRole={currentRole} fetchAppointments={fetchAppointments} appointmentsLoading={appointmentsLoading} visibleColumns={visibleColumns} toggleColumnVisibility={toggleColumnVisibility} appointmentSearch={appointmentSearch} setAppointmentSearch={setAppointmentSearch} appointmentStatusFilter={appointmentStatusFilter} setAppointmentStatusFilter={setAppointmentStatusFilter} appointmentDoctorFilter={appointmentDoctorFilter} setAppointmentDoctorFilter={setAppointmentDoctorFilter} doctors={doctors} appointmentFilterDate={appointmentFilterDate} setAppointmentFilterDate={setAppointmentFilterDate} appointments={appointments} prescriptionByAppointment={prescriptionByAppointment} canManageAppointmentActions={canManageAppointmentActions} markAppointmentCompleted={markAppointmentCompleted} cancelAppointment={cancelAppointment} openAddPrescription={openAddPrescription} openAppointmentCall={openAppointmentCall} fetchPrescriptionByAppointment={fetchPrescriptionByAppointment} printPrescription={printPrescription} downloadPrescriptionPDF={downloadPrescriptionPDF} sharePrescriptionOnWhatsApp={sharePrescriptionOnWhatsApp} sharePrescriptionByEmail={sharePrescriptionByEmail} pagination={pagination} pageSize={pageSize} handlePageSizeChange={handlePageSizeChange} handlePageChange={handlePageChange} totalPages={totalPages} startItem={startItem} endItem={endItem} />
 
-        <PrescriptionDialog prescriptionModalOpen={prescriptionModalOpen} setPrescriptionModalOpen={setPrescriptionModalOpen} editingPrescriptionId={editingPrescriptionId} selectedAppointment={selectedAppointment} prescriptionData={prescriptionData} setPrescriptionData={setPrescriptionData} addMedicineRow={addMedicineRow} editingMedicineRow={editingMedicineRow} setEditingMedicineRow={setEditingMedicineRow} removeMedicineItem={removeMedicineItem} medicineSuggestRow={medicineSuggestRow} setMedicineSuggestRow={setMedicineSuggestRow} updateMedicineItemField={updateMedicineItemField} medicineCatalog={medicineCatalog} getMedicineSuggestions={getMedicineSuggestions} computeAutoQty={computeAutoQty} selectedLabTests={selectedLabTests} showLabTestForm={showLabTestForm} setShowLabTestForm={setShowLabTestForm} editingLabTestIndex={editingLabTestIndex} labTestInputName={labTestInputName} setLabTestInputName={setLabTestInputName} filteredLabTestCatalog={filteredLabTestCatalog} cancelLabTestForm={cancelLabTestForm} addLabTestDraft={addLabTestDraft} openEditLabTestDraft={openEditLabTestDraft} removeLabTestDraft={removeLabTestDraft} submitPrescription={submitPrescription} prescriptionLoading={prescriptionLoading} />
+        <PrescriptionDialog prescriptionModalOpen={prescriptionModalOpen} setPrescriptionModalOpen={setPrescriptionModalOpen} editingPrescriptionId={editingPrescriptionId} selectedAppointment={selectedAppointment} prescriptionData={prescriptionData} setPrescriptionData={setPrescriptionData} addMedicineRow={addMedicineRow} editingMedicineRow={editingMedicineRow} setEditingMedicineRow={setEditingMedicineRow} removeMedicineItem={removeMedicineItem} medicineSuggestRow={medicineSuggestRow} setMedicineSuggestRow={setMedicineSuggestRow} updateMedicineItemField={updateMedicineItemField} medicineCatalog={medicineCatalog} getMedicineSuggestions={getMedicineSuggestions} computeAutoQty={computeAutoQty} selectedLabTests={selectedLabTests} showLabTestForm={showLabTestForm} setShowLabTestForm={setShowLabTestForm} editingLabTestIndex={editingLabTestIndex} labTestInputName={labTestInputName} setLabTestInputName={setLabTestInputName} filteredLabTestCatalog={filteredLabTestCatalog} cancelLabTestForm={cancelLabTestForm} addLabTestDraft={addLabTestDraft} openEditLabTestDraft={openEditLabTestDraft} removeLabTestDraft={removeLabTestDraft} submitPrescription={submitPrescription} prescriptionLoading={prescriptionLoading} patientPhotoFile={patientPhotoFile} setPatientPhotoFile={setPatientPhotoFile} />
         <BillingDialog billModalOpen={billModalOpen} setBillModalOpen={setBillModalOpen} existingBillId={existingBillId} billAppointment={billAppointment} billLoading={billLoading} billData={billData} setBillData={setBillData} billItemInput={billItemInput} handleBillItemChange={handleBillItemChange} addBillItem={addBillItem} removeBillItem={removeBillItem} recalcBillTotals={recalcBillTotals} submitBill={submitBill} />
       </div>
     </DashboardLayout>

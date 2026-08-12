@@ -1,4 +1,4 @@
-import { Loader2, Stethoscope } from "lucide-react";
+import { CalendarDays, Loader2, Stethoscope } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -96,16 +96,29 @@ export const DashboardWelcomeHeader = ({
         Here's what's happening at your clinic today.
       </p>
     </div>
-    <div className="dashboard-welcome-actions flex w-full min-w-0 flex-col items-start gap-3 lg:w-auto lg:shrink-0 lg:items-end">
-      <div className="text-left lg:text-right">
-        <p className="text-sm text-muted-foreground">Today</p>
-        <p className="text-lg font-semibold text-foreground">
-          {new Date().toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          })}
-        </p>
+    <div className="dashboard-welcome-actions flex w-full min-w-0 items-start lg:w-auto lg:shrink-0 lg:justify-end">
+      <div className="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/80 px-4 py-3 shadow-[0_10px_28px_-20px_rgba(13,148,136,0.9)] sm:w-auto sm:min-w-[17rem]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-700 ring-1 ring-inset ring-teal-500/10">
+          <CalendarDays className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <div className="mb-0.5 flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal-500" aria-hidden="true" />
+            <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-teal-700">
+              Today
+            </p>
+          </div>
+          <time
+            dateTime={new Date().toISOString().slice(0, 10)}
+            className="block truncate text-sm font-semibold text-foreground sm:text-base"
+          >
+            {new Date().toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </time>
+        </div>
       </div>
     </div>
   </div>

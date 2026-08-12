@@ -93,6 +93,18 @@
   }
 }
 
+@container dashboard-content (min-width: 900px) {
+  .dashboard-kpi-grid,
+  .dashboard-operation-grid,
+  .clinic-performance-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .dashboard-chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
 @container dashboard-content (max-width: 719px) {
   .dashboard-kpi-grid,
   .dashboard-operation-grid {

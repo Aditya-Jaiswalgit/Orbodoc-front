@@ -16,6 +16,16 @@ type BrandingArgs = {
   user: Record<string, unknown> | null;
 };
 
+type ClinicBrandingRecord = NonNullable<BrandingArgs["activeClinic"]>;
+type ClinicListResponse = {
+  clinics?: ClinicBrandingRecord[];
+  data?: ClinicBrandingRecord[] | { clinics?: ClinicBrandingRecord[] };
+};
+type ClinicDetailResponse = ClinicBrandingRecord & {
+  clinic?: ClinicBrandingRecord;
+  data?: ClinicBrandingRecord | { clinic?: ClinicBrandingRecord };
+};
+
 export function useClinicBranding({
   activeClinic,
   activeClinicId,
@@ -84,48 +94,71 @@ export function useClinicBranding({
 
     const loadClinic = async () => {
       try {
-        const listResult = await apiRequest<any>("/clinics/my-clinics");
+        const listResult = await apiRequest<ClinicListResponse>("/clinics/my-clinics");
+        const nestedClinicList =
+          listResult.data && !Array.isArray(listResult.data)
+            ? listResult.data.clinics
+            : undefined;
         const clinicList = Array.isArray(listResult?.clinics)
           ? listResult.clinics
-          : Array.isArray(listResult?.data?.clinics)
-            ? listResult.data.clinics
+          : Array.isArray(nestedClinicList)
+            ? nestedClinicList
             : Array.isArray(listResult?.data)
               ? listResult.data
-              : Array.isArray(listResult)
-                ? listResult
-                : [];
+              : [];
         let clinic = clinicList.find(
-          (item: any) => String(item?.id ?? "") === String(clinicId),
+          (item) => String(item?.id ?? "") === String(clinicId),
         );
 
         if (!clinic) {
-          const result = await apiRequest<any>(
+          const result = await apiRequest<ClinicDetailResponse>(
             `/clinics/${encodeURIComponent(clinicId)}`,
           );
+          const nestedDetail = result.data;
           clinic =
             result?.clinic ??
-            result?.data?.clinic ??
-            result?.data ??
-            (Array.isArray(result) ? result[0] : null);
+            (nestedDetail && "clinic" in nestedDetail
+              ? nestedDetail.clinic
+              : nestedDetail) ??
+            result;
         }
 
         if (!mounted || !clinic) return;
         const resolvedName = String(clinic.name ?? clinicNameFromSession ?? "Clinic Management");
         const resolvedLogo = String(
-          clinic.logo_url ?? clinic.logo ?? clinic.clinic_logo_url ?? clinicLogoFromSession ?? "",
+          Object.prototype.hasOwnProperty.call(clinic, "logo_url")
+            ? clinic.logo_url ?? ""
+            : clinic.logo ?? clinic.clinic_logo_url ?? clinicLogoFromSession ?? "",
         ).trim();
         setClinicName(resolvedName);
         setClinicLogoUrl(resolvedLogo);
         sessionStorage.setItem("clinic_name", resolvedName);
-        if (resolvedLogo) sessionStorage.setItem("clinic_logo_url", resolvedLogo);
+        if (resolvedLogo) {
+          sessionStorage.setItem("clinic_logo_url", resolvedLogo);
+        } else {
+          sessionStorage.removeItem("clinic_logo_url");
+        }
       } catch {
         // Keep the login/session branding when the refresh request is unavailable.
       }
     };
 
     void loadClinic();
+    const refreshBranding = () => void loadClinic();
+    const refreshVisibleBranding = () => {
+      if (document.visibilityState === "visible") refreshBranding();
+    };
+    const refreshInterval = window.setInterval(refreshBranding, 60_000);
+    window.addEventListener("focus", refreshBranding);
+    window.addEventListener("orbodoc:clinic-branding-updated", refreshBranding);
+    document.addEventListener("visibilitychange", refreshVisibleBranding);
+
     return () => {
       mounted = false;
+      window.clearInterval(refreshInterval);
+      window.removeEventListener("focus", refreshBranding);
+      window.removeEventListener("orbodoc:clinic-branding-updated", refreshBranding);
+      document.removeEventListener("visibilitychange", refreshVisibleBranding);
     };
   }, [clinicId, clinicLogoFromSession, clinicNameFromSession, normalizedRole]);
 

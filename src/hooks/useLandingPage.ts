@@ -192,6 +192,11 @@ export function useLandingPage() {
 
     if (target === "home") {
       navigate("/");
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
       return;
     }
     if (target === "video-consultation") {
@@ -204,6 +209,10 @@ export function useLandingPage() {
     }
     if (target === "contact") {
       navigate("/contact");
+      return;
+    }
+    if (target === "features") {
+      navigate("/features");
       return;
     }
 

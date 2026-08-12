@@ -4,7 +4,7 @@ import { useLandingPage } from "@/hooks/useLandingPage";
 
 type LandingPageState = ReturnType<typeof useLandingPage>;
 
-function PublicPageHeader({ page }: { page: LandingPageState }) {
+export function PublicPageHeader({ page }: { page: LandingPageState }) {
   return (
     <LandingHeader
       isAuthenticated={page.isAuthenticated}
@@ -25,7 +25,7 @@ function PublicPageHeader({ page }: { page: LandingPageState }) {
   );
 }
 
-function PublicPageFooter({ page }: { page: LandingPageState }) {
+export function PublicPageFooter({ page }: { page: LandingPageState }) {
   return (
     <LandingFooter
       year={new Date().getFullYear()}

@@ -1,12 +1,14 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { Calendar, Clock, AlertCircle, Activity } from "lucide-react";
+import { Calendar, Clock, AlertCircle, Activity, WalletCards } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
   MetricBarChartCard,
   MetricDonutChartCard,
 } from "@/features/dashboard/components/DashboardCharts";
 import { PageLoadingState } from "@/components/loading/BrandedLoaders";
+import { useAuth } from "@/contexts/AuthContext";
+import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
 
 interface DoctorData {
   today_appointments: number;
@@ -16,14 +18,25 @@ interface DoctorData {
 }
 
 export function DoctorDashboard() {
+  const { user } = useAuth();
   const [data, setData] = useState<DoctorData | null>(null);
+  const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  const isIndependentDoctor =
+    String((user as { doctor_type?: string } | null)?.doctor_type || "")
+      .trim()
+      .toLowerCase() === "independent_doctor";
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const dashboard = await fetchRoleDashboard<DoctorData>("doctor");
+        const [dashboard, wallet] = await Promise.all([
+          fetchRoleDashboard<DoctorData>("doctor"),
+          isIndependentDoctor ? fetchProviderWalletSummary() : Promise.resolve(null),
+        ]);
         setData(dashboard);
+        setWalletBalance(Number(wallet?.available_balance || 0));
       } catch (error) {
         console.error("Error fetching doctor data:", error);
       } finally {
@@ -31,8 +44,8 @@ export function DoctorDashboard() {
       }
     };
 
-    fetchData();
-  }, []);
+    void fetchData();
+  }, [isIndependentDoctor]);
 
   if (loading) {
     return <PageLoadingState label="Loading doctor dashboard..." />;
@@ -61,7 +74,6 @@ export function DoctorDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Stats Grid */}
       <div className="dashboard-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Today's Appointments"
@@ -85,11 +97,29 @@ export function DoctorDashboard() {
           to="/appointments"
         />
         <StatCard
-          title="Total Visits"
-          value={String(data.total_visits ?? 0)}
-          icon={<Activity className="w-6 h-6" />}
-          iconClassName="bg-accent text-accent-foreground"
-          to="/appointments"
+          title={isIndependentDoctor ? "Wallet Balance" : "Total Visits"}
+          value={
+            isIndependentDoctor
+              ? new Intl.NumberFormat("en-IN", {
+                  style: "currency",
+                  currency: "INR",
+                  maximumFractionDigits: 2,
+                }).format(walletBalance)
+              : String(data.total_visits ?? 0)
+          }
+          icon={
+            isIndependentDoctor ? (
+              <WalletCards className="w-6 h-6" />
+            ) : (
+              <Activity className="w-6 h-6" />
+            )
+          }
+          iconClassName={
+            isIndependentDoctor
+              ? "bg-cyan-500/10 text-cyan-700"
+              : "bg-accent text-accent-foreground"
+          }
+          to={isIndependentDoctor ? "/wallet" : "/appointments"}
         />
       </div>
 
@@ -101,36 +131,45 @@ export function DoctorDashboard() {
         <MetricDonutChartCard title="Workload Split" data={doctorMixData} />
       </div>
 
-      {/* Quick Stats */}
       <div className="card-elevated p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4">
+        <h2 className="mb-4 text-lg font-semibold text-foreground">
           Quick Overview
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-4 bg-secondary/50 rounded-lg">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-lg bg-secondary/50 p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">
                   Appointments Today
                 </p>
-                <p className="text-3xl font-bold text-foreground mt-1">
+                <p className="mt-1 text-3xl font-bold text-foreground">
                   {data.today_appointments}
                 </p>
               </div>
-              <Calendar className="w-12 h-12 text-primary/20" />
+              <Calendar className="h-12 w-12 text-primary/20" />
             </div>
           </div>
-          <div className="p-4 bg-secondary/50 rounded-lg">
+          <div className="rounded-lg bg-secondary/50 p-4">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">
-                  Pending Requests
+                  {isIndependentDoctor ? "Available Wallet Balance" : "Pending Requests"}
                 </p>
-                <p className="text-3xl font-bold text-foreground mt-1">
-                  {data.pending_requests}
+                <p className="mt-1 text-3xl font-bold text-foreground">
+                  {isIndependentDoctor
+                    ? new Intl.NumberFormat("en-IN", {
+                        style: "currency",
+                        currency: "INR",
+                        maximumFractionDigits: 2,
+                      }).format(walletBalance)
+                    : data.pending_requests}
                 </p>
               </div>
-              <AlertCircle className="w-12 h-12 text-warning/20" />
+              {isIndependentDoctor ? (
+                <WalletCards className="h-12 w-12 text-cyan-700/20" />
+              ) : (
+                <AlertCircle className="h-12 w-12 text-warning/20" />
+              )}
             </div>
           </div>
         </div>

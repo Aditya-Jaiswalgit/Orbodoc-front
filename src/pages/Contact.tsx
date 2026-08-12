@@ -22,6 +22,11 @@ export default function ContactPage() {
     }
     if (target === "home") {
       navigate("/");
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
       return;
     }
     if (target === "video-consultation") {
@@ -30,6 +35,10 @@ export default function ContactPage() {
     }
     if (target === "symptom-search") {
       navigate("/lab-tests");
+      return;
+    }
+    if (target === "features") {
+      navigate("/features");
       return;
     }
 

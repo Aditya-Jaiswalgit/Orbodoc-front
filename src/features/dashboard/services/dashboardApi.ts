@@ -95,6 +95,40 @@ export async function fetchClinicAdminDashboard(clinicId: string | number) {
   }>(`/dashboard?clinic_id=${id}`);
 }
 
+export type DashboardAppointmentChartRow = {
+  appointment_date: string;
+  status: string;
+  count: number | string;
+};
+
+export type DashboardRevenueRow = {
+  month: string;
+  revenue: number | string;
+  collected: number | string;
+  type: "treatment" | "medicine" | string;
+};
+
+export async function fetchDashboardAppointmentChart(
+  clinicId: string | number,
+) {
+  const id = encodeURIComponent(String(clinicId));
+  return apiRequest<{ appointmentStats: DashboardAppointmentChartRow[] }>(
+    `/dashboard/appointments/chart?clinic_id=${id}`,
+    { cache: "no-store" },
+  );
+}
+
+export async function fetchDashboardRevenue(
+  clinicId: string | number,
+  months = 1,
+) {
+  const id = encodeURIComponent(String(clinicId));
+  return apiRequest<{ revenue: DashboardRevenueRow[] }>(
+    `/dashboard/revenue?clinic_id=${id}&months=${Math.max(1, Math.trunc(months))}`,
+    { cache: "no-store" },
+  );
+}
+
 export async function fetchSuperAdminDashboard() {
   return apiRequest<{
     stats: {

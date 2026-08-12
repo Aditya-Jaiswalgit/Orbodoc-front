@@ -1,7 +1,13 @@
+const configuredApiUrl =
+  import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "";
+const isLocalDevelopmentApi = /^https?:\/\/(?:localhost|127\.0\.0\.1):5000\/api\/?$/i.test(
+  configuredApiUrl,
+);
+
 const rawApiUrl =
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  "/api";
+  import.meta.env.DEV && (!configuredApiUrl || isLocalDevelopmentApi)
+    ? "/api"
+    : configuredApiUrl || "/api";
 
 export const API_ROOT = rawApiUrl.replace(/\/+$/, "");
 export const API_ORIGIN = API_ROOT.replace(/\/api$/, "");

@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { ClipboardPlus, Check, FlaskConical, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { Camera, ClipboardPlus, Check, Eye, FlaskConical, ImageIcon, Maximize2, Pencil, Pill, Plus, RotateCcw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { API_ROOT } from "@/config/api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -74,6 +75,8 @@ type PrescriptionDialogProps = {
   removeLabTestDraft: (index: number) => void;
   submitPrescription: () => void | Promise<void>;
   prescriptionLoading: boolean;
+  patientPhotoFile?: File | null;
+  setPatientPhotoFile?: (file: File | null) => void;
 };
 
 export function PrescriptionDialog(props: PrescriptionDialogProps) {
@@ -109,10 +112,35 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
     prescriptionLoading,
   } = props;
   const [errors, setErrors] = useState<FormErrors>({});
+  const [viewPhotoOpen, setViewPhotoOpen] = useState(false);
+  const [photoZoom, setPhotoZoom] = useState(1);
+  const [localPhotoUrl, setLocalPhotoUrl] = useState("");
   const [labTestSuggestionsOpen, setLabTestSuggestionsOpen] = useState(false);
   const [medicineSuggestionView, setMedicineSuggestionView] = useState<
     "mobile" | "desktop" | null
   >(null);
+
+  useEffect(() => {
+    if (!props.patientPhotoFile) {
+      setLocalPhotoUrl("");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(props.patientPhotoFile);
+    setLocalPhotoUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [props.patientPhotoFile]);
+
+  useEffect(() => {
+    setPhotoZoom(1);
+  }, [viewPhotoOpen, localPhotoUrl, selectedAppointment?.patient_photo_url]);
+
+  const savedPhotoUrl = selectedAppointment?.patient_photo_url
+    ? selectedAppointment.patient_photo_url.startsWith("http")
+      ? selectedAppointment.patient_photo_url
+      : `${API_ROOT}/${selectedAppointment.patient_photo_url.replace(/^\//, "")}`
+    : "";
+  const clinicalPhotoUrl = localPhotoUrl || savedPhotoUrl;
 
   useEffect(() => {
     if (!prescriptionModalOpen) {
@@ -301,7 +329,8 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
   };
 
   return (
-    <Dialog
+    <>
+      <Dialog
       open={prescriptionModalOpen}
       onOpenChange={(open) => {
         setPrescriptionModalOpen(open);
@@ -309,7 +338,7 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
       }}
     >
       <DialogContent
-        className="flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl border-0 p-0 shadow-2xl sm:h-auto sm:max-h-[92vh] sm:w-[calc(100vw-1.5rem)] sm:rounded-2xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border-0 p-0 shadow-2xl sm:h-auto sm:max-h-[92vh] sm:w-[calc(100vw-3rem)] sm:rounded-2xl lg:w-[calc(100vw-4rem)]"
         onPointerDownOutside={(event) => {
           const target = event.target;
           if (
@@ -330,28 +359,28 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
           }
         }}
       >
-        <DialogHeader className="shrink-0 border-b bg-gradient-to-r from-teal-50 via-white to-cyan-50 px-4 py-4 pr-11 sm:px-7 sm:py-5 sm:pr-12">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm shadow-teal-200 sm:h-11 sm:w-11">
-              <ClipboardPlus className="h-5 w-5" />
+        <DialogHeader className="shrink-0 border-b bg-gradient-to-r from-teal-50 via-white to-cyan-50 px-3 py-3 pr-10 text-left sm:px-7 sm:py-5 sm:pr-12">
+          <div className="flex items-center gap-2.5 sm:items-start sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm shadow-teal-200 sm:h-11 sm:w-11">
+              <ClipboardPlus className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-lg text-slate-900 sm:text-2xl">
+              <DialogTitle className="text-base text-slate-900 sm:text-2xl">
                 {editingPrescriptionId ? "Update Prescription" : "Add Prescription"}
               </DialogTitle>
-              <DialogDescription className="mt-1 text-xs text-slate-600 sm:text-sm">
+              <DialogDescription className="mt-1 hidden text-xs text-slate-600 sm:block sm:text-sm">
                 Record clinical findings, medicines and recommended lab tests.
               </DialogDescription>
             </div>
           </div>
 
           {selectedAppointment && (
-            <div className="mt-3 rounded-xl border border-teal-200 bg-white/80 px-3 py-2.5 sm:mt-4 sm:px-4 sm:py-3">
+            <div className="mt-2 rounded-xl border border-teal-200 bg-white/80 px-2.5 py-2 sm:mt-4 sm:px-4 sm:py-3">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-semibold text-teal-700">
+                <p className="text-sm font-semibold text-teal-700 sm:text-base">
                 Prescription for {cleanDisplayName(selectedAppointment.patient_name) || "Patient"}
                 </p>
-                <p className="text-xs text-slate-600 sm:text-sm">
+                <p className="truncate text-[11px] text-slate-600 sm:text-sm">
                 {cleanDisplayName(selectedAppointment.doctor_name) || "Doctor"} · {formatDisplayDate(selectedAppointment.appointment_date)}
                 {selectedAppointment.appointment_time
                   ? ` at ${selectedAppointment.appointment_time}`
@@ -366,6 +395,90 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
                   </p>
                 </div>
               ) : null}
+
+              <div className="mt-2 border-t border-teal-100 pt-2 sm:mt-3 sm:pt-3">
+                <div className="rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-2 shadow-sm sm:rounded-2xl sm:p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="flex min-w-0 items-center gap-2.5 overflow-hidden sm:gap-4">
+                      <button
+                        type="button"
+                        onClick={() => clinicalPhotoUrl && setViewPhotoOpen(true)}
+                        disabled={!clinicalPhotoUrl}
+                        className="group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-inner disabled:cursor-default sm:h-24 sm:w-24 sm:rounded-xl"
+                        aria-label={clinicalPhotoUrl ? "Open clinical photo viewer" : "No clinical photo uploaded"}
+                      >
+                        {clinicalPhotoUrl ? (
+                          <>
+                            <img
+                              src={clinicalPhotoUrl}
+                              alt="Before or after treatment clinical record"
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                            />
+                            <span className="absolute inset-0 grid place-items-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/35 group-hover:opacity-100">
+                              <Maximize2 className="h-5 w-5" />
+                            </span>
+                          </>
+                        ) : (
+                          <ImageIcon className="h-7 w-7 text-slate-400" />
+                        )}
+                      </button>
+
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <div className="mb-0.5 flex flex-col items-start gap-1 min-[480px]:flex-row min-[480px]:flex-wrap min-[480px]:items-center min-[480px]:gap-2 sm:mb-1.5">
+                          <p className="text-xs font-bold leading-4 text-slate-900 sm:text-sm">Before / After Clinical Photo</p>
+                          <span className="hidden rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-700 min-[480px]:inline-flex">
+                            Clinical media
+                          </span>
+                        </div>
+                        <p className="hidden break-words text-xs leading-5 text-slate-500 sm:block">
+                          Treatment progress documentation—not the patient profile picture.
+                        </p>
+                        <p className="max-w-[24rem] truncate text-[10px] font-medium text-slate-600 sm:mt-1 sm:text-[11px]">
+                          {props.patientPhotoFile
+                            ? props.patientPhotoFile.name
+                            : selectedAppointment.patient_photo_url
+                              ? "Clinical photo attached"
+                              : "No before/after photo attached"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className={`grid w-full shrink-0 gap-2 sm:flex sm:w-auto sm:items-center ${clinicalPhotoUrl ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {clinicalPhotoUrl ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 w-full gap-1.5 whitespace-nowrap rounded-lg border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 sm:h-9 sm:w-auto sm:rounded-xl sm:px-3 sm:text-xs"
+                      onClick={() => setViewPhotoOpen(true)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View & Zoom
+                    </Button>
+                  ) : null}
+                  <input
+                    id="prescription-patient-photo-input"
+                    type="file"
+                    accept="image/png, image/jpeg, image/jpg, image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file) {
+                        props.setPatientPhotoFile?.(file);
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="prescription-patient-photo-input"
+                    className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-teal-600 px-2 text-[11px] font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 sm:h-9 sm:w-auto sm:rounded-xl sm:px-3 sm:text-xs"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {clinicalPhotoUrl ? "Replace Photo" : "Add Photo"}
+                  </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </DialogHeader>
@@ -707,11 +820,11 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
           </section>
         </div>
 
-        <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-white p-2.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
-          <Button type="button" variant="outline" onClick={() => setPrescriptionModalOpen(false)} disabled={prescriptionLoading}>
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t bg-white px-3 py-3 sm:flex sm:justify-end sm:px-6 sm:py-4">
+          <Button type="button" variant="outline" className="h-10 min-w-0 px-3 text-sm sm:min-w-28" onClick={() => setPrescriptionModalOpen(false)} disabled={prescriptionLoading}>
             Cancel
           </Button>
-          <Button type="button" className="bg-teal-600 hover:bg-teal-700" onClick={handleSubmit} disabled={prescriptionLoading}>
+          <Button type="button" className="h-10 min-w-0 bg-teal-600 px-3 text-sm hover:bg-teal-700 sm:min-w-40" onClick={handleSubmit} disabled={prescriptionLoading}>
             {prescriptionLoading
               ? "Saving..."
               : editingPrescriptionId
@@ -721,5 +834,75 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
         </div>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={viewPhotoOpen} onOpenChange={setViewPhotoOpen}>
+      <DialogContent className="flex max-h-[92vh] max-w-5xl flex-col overflow-hidden border-slate-200 p-0 sm:rounded-3xl">
+        <DialogHeader className="shrink-0 border-b border-slate-200 bg-white px-5 py-4 pr-14 text-left sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pr-8 sm:pr-10">
+            <div>
+              <DialogTitle className="flex items-center gap-2 text-base text-slate-900 sm:text-lg">
+                <ImageIcon className="h-5 w-5 text-teal-600" />
+                Before / After Clinical Photo
+              </DialogTitle>
+              <DialogDescription className="mt-1">
+                Treatment progress record for {cleanDisplayName(selectedAppointment?.patient_name) || "Patient"}
+              </DialogDescription>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                aria-label="Zoom out"
+                disabled={photoZoom <= 0.5}
+                onClick={() => setPhotoZoom((zoom) => Math.max(0.5, Number((zoom - 0.25).toFixed(2))))}
+              >
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <span className="w-12 text-center text-xs font-bold tabular-nums text-slate-600">
+                {Math.round(photoZoom * 100)}%
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                aria-label="Zoom in"
+                disabled={photoZoom >= 3}
+                onClick={() => setPhotoZoom((zoom) => Math.min(3, Number((zoom + 0.25).toFixed(2))))}
+              >
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg"
+                aria-label="Reset zoom"
+                onClick={() => setPhotoZoom(1)}
+              >
+                <RotateCcw className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_center,#334155_0%,#0f172a_72%)] p-2 sm:p-4">
+          <div className="flex h-[min(68vh,calc(92vh-11rem))] min-h-[24rem] min-w-full items-center justify-center overflow-visible">
+            <img
+              src={clinicalPhotoUrl}
+              alt={`Before or after treatment record for ${cleanDisplayName(selectedAppointment?.patient_name) || "patient"}`}
+              className="h-full w-full rounded-xl object-contain drop-shadow-2xl transition-transform duration-200"
+              style={{ transform: `scale(${photoZoom})`, transformOrigin: "center" }}
+              onDoubleClick={() => setPhotoZoom((zoom) => (zoom === 1 ? 2 : 1))}
+            />
+          </div>
+        </div>
+        <div className="shrink-0 border-t border-slate-200 bg-white px-5 py-3 text-center text-xs text-slate-500">
+          Use the controls to inspect details. Double-click the image to toggle 100% / 200% zoom.
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
