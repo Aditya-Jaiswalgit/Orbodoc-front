@@ -15,6 +15,7 @@ import {
   normalizePhoneInput,
   TEN_DIGIT_PHONE_MESSAGE,
 } from "@/utils/phoneValidation";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -264,10 +265,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [assignedClinics]);
 
   const refreshClinics = useCallback(async () => {
-    const res = await api.get("/clinics/my-clinics");
-    const clinics = res.data.clinics || [];
+    const clinics = await fetchMyClinics({ force: true });
     sessionStorage.setItem("clinics", JSON.stringify(clinics));
-    setAssignedClinics(clinics);
+    setAssignedClinics(clinics as Clinic[]);
   }, []);
 
   const loginStaff = useCallback(

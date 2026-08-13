@@ -9,7 +9,6 @@ import { PatientStats } from "@/features/patient/components/PatientStats";
 import { PatientTableSection } from "@/features/patient/components/PatientTableSection";
 import { usePatientActions } from "@/features/patient/hooks/usePatientActions";
 import { usePatientList } from "@/features/patient/hooks/usePatientList";
-import { usePatientStats } from "@/features/patient/hooks/usePatientStats";
 
 export default function PatientsPage() {
   const { user, role, activeClinicId } = useAuth();
@@ -38,8 +37,6 @@ export default function PatientsPage() {
     onUnauthorized: handleUnauthorized,
     onRefreshPatients: patientList.fetchPatients,
   });
-  const { activeCount, todayVisitsCount, thisWeekCount } = usePatientStats(patientList.patients);
-
   return (
     <DashboardLayout>
       <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -58,10 +55,11 @@ export default function PatientsPage() {
           onExport={() => toast.success("Export started", { description: "Patient data is being exported to Excel." })}
         />
         <PatientStats
-          totalPatients={patientList.pagination.totalItems}
-          activeCount={activeCount}
-          todayVisitsCount={todayVisitsCount}
-          thisWeekCount={thisWeekCount}
+          totalPatients={patientList.statusCounts.total}
+          activeCount={patientList.statusCounts.active}
+          inactiveCount={patientList.statusCounts.inactive}
+          todayVisitsCount={patientList.statusCounts.today}
+          thisWeekCount={patientList.statusCounts.thisWeek}
         />
         <PatientFiltersPanel
           searchQuery={patientList.searchQuery}

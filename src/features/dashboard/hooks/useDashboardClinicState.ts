@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/services/api/client";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 import { normalizeAppRole } from "@/constants/roles";
 
 type DashboardClinicOption = {
@@ -164,8 +165,7 @@ export const useDashboardClinicState = ({
     let mounted = true;
     const loadMyClinics = async () => {
       try {
-        const result = await apiRequest<unknown>("/clinics/my-clinics");
-        const clinics = normalizeClinicOptions(result);
+        const clinics = normalizeClinicOptions(await fetchMyClinics());
         if (!mounted) return;
         setDashboardClinicOptions(clinics);
         if (!clinics.length && !assignedClinics.length) void refreshClinics().catch(() => undefined);

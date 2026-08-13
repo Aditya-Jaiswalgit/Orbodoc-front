@@ -1,8 +1,25 @@
 import { apiFetchRaw } from "@/services/api/http";
 
+const inFlightPatientLists = new Map<string, Promise<Response>>();
+
+const listPatientsOnce = (query: string) => {
+  const requestKey = query || "__all__";
+  let request = inFlightPatientLists.get(requestKey);
+
+  if (!request) {
+    request = apiFetchRaw(`/patients${query ? `?${query}` : ""}`).finally(() => {
+      inFlightPatientLists.delete(requestKey);
+    });
+    inFlightPatientLists.set(requestKey, request);
+  }
+
+  // Each consumer gets its own body stream while identical concurrent calls
+  // share the same network request.
+  return request.then((response) => response.clone());
+};
+
 export const patientService = {
-  listPatients: (query: string) =>
-    apiFetchRaw(`/patients${query ? `?${query}` : ""}`),
+  listPatients: listPatientsOnce,
 
   listClinics: (isSuperAdmin: boolean) =>
     apiFetchRaw(isSuperAdmin ? "/clinics" : "/clinics/my-clinics"),

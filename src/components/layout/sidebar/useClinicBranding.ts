@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { API_ROOT } from "@/config/api";
 import { apiRequest } from "@/services/api/client";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
+import { fetchClinicLogoBlob } from "@/services/api/clinics/clinicLogo";
 
 type BrandingArgs = {
   activeClinic?: {
@@ -17,10 +18,6 @@ type BrandingArgs = {
 };
 
 type ClinicBrandingRecord = NonNullable<BrandingArgs["activeClinic"]>;
-type ClinicListResponse = {
-  clinics?: ClinicBrandingRecord[];
-  data?: ClinicBrandingRecord[] | { clinics?: ClinicBrandingRecord[] };
-};
 type ClinicDetailResponse = ClinicBrandingRecord & {
   clinic?: ClinicBrandingRecord;
   data?: ClinicBrandingRecord | { clinic?: ClinicBrandingRecord };
@@ -94,18 +91,7 @@ export function useClinicBranding({
 
     const loadClinic = async () => {
       try {
-        const listResult = await apiRequest<ClinicListResponse>("/clinics/my-clinics");
-        const nestedClinicList =
-          listResult.data && !Array.isArray(listResult.data)
-            ? listResult.data.clinics
-            : undefined;
-        const clinicList = Array.isArray(listResult?.clinics)
-          ? listResult.clinics
-          : Array.isArray(nestedClinicList)
-            ? nestedClinicList
-            : Array.isArray(listResult?.data)
-              ? listResult.data
-              : [];
+        const clinicList = (await fetchMyClinics()) as ClinicBrandingRecord[];
         let clinic = clinicList.find(
           (item) => String(item?.id ?? "") === String(clinicId),
         );
@@ -185,18 +171,7 @@ export function useClinicBranding({
 
     const loadPreview = async () => {
       try {
-        const response = await fetch(`${API_ROOT}/clinics/view-logo`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ logo_url: raw }),
-        });
-        if (!response.ok) {
-          throw new Error("Failed to load clinic logo");
-        }
-        const blob = await response.blob();
+        const blob = await fetchClinicLogoBlob(raw);
         objectUrl = URL.createObjectURL(blob);
         if (!cancelled) setClinicLogoPreviewUrl(objectUrl);
       } catch {

@@ -1,5 +1,17 @@
 import api from "@/utils/api";
 
+const WALLET_SUMMARY_CACHE_TTL_MS = 15_000;
+
+let cachedWalletSummary: ProviderWalletSummary | null = null;
+let cachedWalletToken = "";
+let walletSummaryCachedAt = 0;
+let walletSummaryRequest: Promise<ProviderWalletSummary> | null = null;
+
+const getWalletCacheToken = () =>
+  sessionStorage.getItem("token") ||
+  sessionStorage.getItem("accessToken") ||
+  "";
+
 export interface ProviderWalletSummary {
   id: number;
   owner_type: "independent_doctor" | "clinic_admin";
@@ -131,9 +143,34 @@ const normalizePayoutRequest = (request: any): ProviderPayoutRequest => ({
   created_by: request?.created_by == null ? null : Number(request.created_by),
 });
 
-export const fetchProviderWalletSummary = async () => {
-  const response = await api.get("/provider-wallets/me");
-  return normalizeWallet(response.data?.data?.wallet);
+export const fetchProviderWalletSummary = async (
+  options: { force?: boolean } = {},
+) => {
+  const token = getWalletCacheToken();
+  const cacheIsFresh =
+    cachedWalletSummary !== null &&
+    cachedWalletToken === token &&
+    Date.now() - walletSummaryCachedAt < WALLET_SUMMARY_CACHE_TTL_MS;
+
+  if (!options.force && cacheIsFresh) return cachedWalletSummary;
+  if (walletSummaryRequest && cachedWalletToken === token) {
+    return walletSummaryRequest;
+  }
+
+  cachedWalletToken = token;
+  walletSummaryRequest = api
+    .get("/provider-wallets/me")
+    .then((response) => {
+      const wallet = normalizeWallet(response.data?.data?.wallet);
+      cachedWalletSummary = wallet;
+      walletSummaryCachedAt = Date.now();
+      return wallet;
+    })
+    .finally(() => {
+      walletSummaryRequest = null;
+    });
+
+  return walletSummaryRequest;
 };
 
 export const fetchProviderWalletTransactions = async (
@@ -193,8 +230,12 @@ export const createProviderPayoutRequest = async (payload: {
   upi_id?: string;
 }) => {
   const response = await api.post("/provider-wallets/payout-requests", payload);
+  const wallet = normalizeWallet(response.data?.data?.wallet);
+  cachedWalletToken = getWalletCacheToken();
+  cachedWalletSummary = wallet;
+  walletSummaryCachedAt = Date.now();
   return {
-    wallet: normalizeWallet(response.data?.data?.wallet),
+    wallet,
     payoutRequest: normalizePayoutRequest(response.data?.data?.payoutRequest),
   };
 };

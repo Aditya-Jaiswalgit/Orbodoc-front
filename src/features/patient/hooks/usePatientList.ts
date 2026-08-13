@@ -12,6 +12,7 @@ import type {
 } from "@/features/patient/types";
 import { transformPatient } from "@/features/patient/utils";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 
 interface UsePatientListParams {
   isSuperAdmin: boolean;
@@ -28,9 +29,16 @@ export const usePatientList = ({
 }: UsePatientListParams) => {
   const [patients, setPatients] = useState<ApiPatient[]>([]);
   const [clinics, setClinics] = useState<ClinicOption[]>([]);
-  const [selectedClinicId, setSelectedClinicId] = useState("");
+  const [selectedClinicId, setSelectedClinicId] = useState(() => userClinicId);
   const [loading, setLoading] = useState(false);
   const [patientsAccessDenied, setPatientsAccessDenied] = useState(false);
+  const [statusCounts, setStatusCounts] = useState({
+    total: 0,
+    active: 0,
+    inactive: 0,
+    today: 0,
+    thisWeek: 0,
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedGender, setSelectedGender] = useState("all");
@@ -63,6 +71,11 @@ export const usePatientList = ({
       setPatientsAccessDenied(false);
       if (!sessionStorage.getItem("token")) {
         toast.error("Authentication required");
+        return;
+      }
+      if ((isSuperAdmin || isClinicAdmin) && !selectedClinicId) {
+        // Do not make an unscoped request while the clinic selector is still
+        // being initialized.
         return;
       }
       const params = new URLSearchParams({
@@ -100,6 +113,18 @@ export const usePatientList = ({
       const total = hasPagedData ? paged.total : rows.length;
       const limit = hasPagedData ? paged.limit : pagination.limit;
       setPatients(rows);
+      const fallbackActive = rows.filter(
+        (patient) => Number(patient.is_active) === 1,
+      ).length;
+      setStatusCounts({
+        total: Number(paged?.stats?.total_patients ?? total),
+        active: Number(paged?.stats?.active_patients ?? fallbackActive),
+        inactive: Number(
+          paged?.stats?.inactive_patients ?? rows.length - fallbackActive,
+        ),
+        today: Number(paged?.stats?.today_visits ?? 0),
+        thisWeek: Number(paged?.stats?.new_this_week ?? 0),
+      });
       setPagination((prev) => ({
         ...prev,
         totalItems: total,
@@ -130,10 +155,10 @@ export const usePatientList = ({
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
   useEffect(() => {
-    if (pagination.currentPage !== 1) {
-      setPagination((prev) => ({ ...prev, currentPage: 1 }));
-    }
-  }, [debouncedSearch, pagination.currentPage]);
+    setPagination((prev) =>
+      prev.currentPage === 1 ? prev : { ...prev, currentPage: 1 },
+    );
+  }, [debouncedSearch]);
   useEffect(() => {
     setPagination((prev) => ({ ...prev, currentPage: 1 }));
   }, [selectedStatus, selectedBloodGroup, selectedClinicId]);
@@ -148,32 +173,39 @@ export const usePatientList = ({
           if (userClinicId) setSelectedClinicId(userClinicId);
           return;
         }
-        const response = await patientService.listClinics(!isClinicAdmin);
-        const result = await response.json();
-        if (!response.ok) {
-          if (response.status === 401) return onUnauthorized();
-          throw new Error(result?.message || "Failed to load clinics");
+        let rows: any[] = [];
+        if (isClinicAdmin) {
+          rows = await fetchMyClinics();
+        } else {
+          const response = await patientService.listClinics(true);
+          const result = await response.json();
+          if (!response.ok) {
+            if (response.status === 401) return onUnauthorized();
+            throw new Error(result?.message || "Failed to load clinics");
+          }
+          rows = Array.isArray(result?.clinics)
+            ? result.clinics
+            : Array.isArray(result?.data)
+              ? result.data
+              : Array.isArray(result?.data?.rows)
+                ? result.data.rows
+                : [];
         }
-        const rows = Array.isArray(result?.clinics)
-          ? result.clinics
-          : Array.isArray(result?.data)
-            ? result.data
-            : Array.isArray(result?.data?.rows)
-              ? result.data.rows
-              : [];
         const mapped = rows
           .map((clinic) => ({ id: String(clinic.id ?? ""), name: String(clinic.name ?? "Unnamed Clinic") }))
           .filter((clinic) => clinic.id);
         setClinics(mapped);
-        if (!selectedClinicId || selectedClinicId === "all") {
-          setSelectedClinicId(userClinicId || mapped[0]?.id || "");
-        }
+        setSelectedClinicId((current) =>
+          !current || current === "all"
+            ? userClinicId || mapped[0]?.id || ""
+            : current,
+        );
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Failed to load clinics");
       }
     };
     void fetchClinics();
-  }, [isSuperAdmin, isClinicAdmin, userClinicId, selectedClinicId, onUnauthorized]);
+  }, [isSuperAdmin, isClinicAdmin, userClinicId, onUnauthorized]);
   useEffect(() => {
     if (!isSuperAdmin || !userClinicId) return;
     setSelectedClinicId((prev) => (prev === userClinicId ? prev : userClinicId));
@@ -219,6 +251,7 @@ export const usePatientList = ({
     setSelectedClinicId,
     loading,
     patientsAccessDenied,
+    statusCounts,
     searchQuery,
     setSearchQuery,
     selectedGender,

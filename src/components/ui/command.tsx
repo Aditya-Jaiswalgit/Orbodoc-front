@@ -57,10 +57,28 @@ CommandInput.displayName = CommandPrimitive.Input.displayName;
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => (
+>(({ className, onWheel, onTouchMove, style, ...props }, ref) => (
   <CommandPrimitive.List
     ref={ref}
-    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
+    className={cn(
+      "max-h-[300px] touch-pan-y overflow-y-auto overflow-x-hidden overscroll-contain",
+      className,
+    )}
+    onWheel={(event) => {
+      // Portalled dropdowns can sit inside another scroll-locked dialog.
+      // Keep the wheel event in this list and provide a fallback when an
+      // ancestor has already prevented the browser's native scroll.
+      event.stopPropagation();
+      if (event.defaultPrevented) {
+        event.currentTarget.scrollTop += event.deltaY;
+      }
+      onWheel?.(event);
+    }}
+    onTouchMove={(event) => {
+      event.stopPropagation();
+      onTouchMove?.(event);
+    }}
+    style={{ WebkitOverflowScrolling: "touch", ...style }}
     {...props}
   />
 ));

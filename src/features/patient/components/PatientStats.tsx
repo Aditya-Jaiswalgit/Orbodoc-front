@@ -4,6 +4,7 @@ import { Activity, Calendar, UserPlus, Users } from "lucide-react";
 interface PatientStatsProps {
   totalPatients: number;
   activeCount: number;
+  inactiveCount: number;
   todayVisitsCount: number;
   thisWeekCount: number;
 }
@@ -18,6 +19,7 @@ const stats = [
 export const PatientStats = ({
   totalPatients,
   activeCount,
+  inactiveCount,
   todayVisitsCount,
   thisWeekCount,
 }: PatientStatsProps) => {
@@ -32,10 +34,23 @@ export const PatientStats = ({
               <div className={`h-9 w-9 shrink-0 rounded-lg sm:h-10 sm:w-10 ${bgClassName} flex items-center justify-center`}>
                 <Icon className={`w-5 h-5 ${iconClassName}`} />
               </div>
-              <div className="min-w-0">
-                <p className="text-xl font-bold sm:text-2xl">{values[key]}</p>
-                <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{label}</p>
-              </div>
+              {key === "active" ? (
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xl font-bold text-success sm:text-2xl">{activeCount}</p>
+                    <p className="text-[11px] text-muted-foreground sm:text-xs">Active</p>
+                  </div>
+                  <div className="min-w-0 border-l pl-3">
+                    <p className="text-xl font-bold text-muted-foreground sm:text-2xl">{inactiveCount}</p>
+                    <p className="text-[11px] text-muted-foreground sm:text-xs">Inactive</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <p className="text-xl font-bold sm:text-2xl">{values[key]}</p>
+                  <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{label}</p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

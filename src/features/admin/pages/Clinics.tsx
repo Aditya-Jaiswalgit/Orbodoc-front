@@ -1,4 +1,6 @@
 import { API_ROOT } from "@/config/api";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
+import { fetchClinicLogoBlob } from "@/services/api/clinics/clinicLogo";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -988,27 +990,25 @@ export default function Clinics() {
     filterClinics();
   }, [clinics, searchQuery, statusFilter]);
 
-  const fetchClinics = async () => {
+  const fetchClinics = async (force = false) => {
     setIsLoading(true);
     try {
       const token =
         sessionStorage.getItem("token") || sessionStorage.getItem("token");
-      const myClinicsResponse = await fetch(`${API_ROOT}/clinics/my-clinics`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const myClinicsResult = await myClinicsResponse.json().catch(() => ({}));
-
-      if (myClinicsResponse.status === 401) {
-        clearAuthAndRedirect();
-        return [];
+      let myClinicsResult: { clinics?: unknown[]; message?: string; error?: string } = {};
+      let myClinicsLoaded = false;
+      try {
+        const myClinics = await fetchMyClinics({ force });
+        myClinicsResult = { clinics: myClinics };
+        myClinicsLoaded = true;
+      } catch (error) {
+        myClinicsResult = {
+          message: error instanceof Error ? error.message : "Failed to fetch assigned clinics",
+        };
       }
 
-      if (myClinicsResponse.ok && Array.isArray(myClinicsResult?.clinics)) {
-        const clinicsData = asArray<Clinic>(myClinicsResult?.clinics).map(
-          normalizeClinic,
-        );
+      if (myClinicsLoaded && Array.isArray(myClinicsResult.clinics)) {
+        const clinicsData = asArray<Clinic>(myClinicsResult.clinics).map(normalizeClinic);
         setClinics(clinicsData);
         setPagination({
           total: clinicsData.length,
@@ -1082,35 +1082,16 @@ export default function Clinics() {
       const token =
         sessionStorage.getItem("token") || sessionStorage.getItem("token");
       const headers = { Authorization: `Bearer ${token}` };
-      const [response, completedResponse] = await Promise.all([
-        fetch(
-          `${API_ROOT}/dashboard?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}`,
-          { headers },
-        ),
-        fetch(
-          `${API_ROOT}/appointments?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}&status=completed&page=1&limit=1`,
-          { headers },
-        ),
-      ]);
+      const response = await fetch(
+        `${API_ROOT}/dashboard?clinic_id=${encodeURIComponent(clinicId)}&date=${encodeURIComponent(dashboardDate)}`,
+        { headers },
+      );
       const result = await response.json();
       if (!response.ok || !result?.success) {
         throw new Error(result?.message || "Failed to load clinic dashboard");
       }
 
-      const completedResult = await completedResponse.json().catch(() => null);
-      const completedCount =
-        completedResponse.ok && completedResult?.success
-          ? Number(completedResult?.data?.total || 0)
-          : Number(result?.data?.stats?.completed_today || 0);
-
-      setClinicDashboardStats(
-        result?.data?.stats
-          ? {
-              ...result.data.stats,
-              completed_today: completedCount,
-            }
-          : null,
-      );
+      setClinicDashboardStats(result?.data?.stats || null);
     } catch (error) {
       console.error("Error fetching clinic dashboard:", error);
       setClinicDashboardStats(null);
@@ -1269,7 +1250,7 @@ export default function Clinics() {
           title: "Success",
           description: "Clinic deleted successfully",
         });
-        fetchClinics(); // Refresh the list
+        fetchClinics(true); // Refresh the list after mutation
         fetchClinicAdminCounts();
         setIsDeleteConfirmOpen(false);
         setSelectedClinic(null);
@@ -1408,7 +1389,7 @@ export default function Clinics() {
         title: "Success",
         description: `Clinic ${nextStatus ? "activated" : "deactivated"} successfully`,
       });
-      fetchClinics();
+      fetchClinics(true);
     } catch (error) {
       toast({
         title: "Error",
@@ -1690,7 +1671,7 @@ export default function Clinics() {
       setIsCreateClinicOpen(false);
       createClinicForm.reset();
       resetCreateLocationFields();
-      fetchClinics();
+      fetchClinics(true);
       fetchClinicAdminCounts();
     } catch (error) {
       toast({
@@ -1724,24 +1705,7 @@ export default function Clinics() {
   };
 
   const fetchClinicLogoPreview = async (logoUrl: string): Promise<string> => {
-    const token =
-      sessionStorage.getItem("token") || sessionStorage.getItem("token");
-    if (!token) {
-      throw new Error("No authentication token found");
-    }
-    const response = await fetch(`${API_ROOT}/clinics/view-logo`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ logo_url: logoUrl }),
-    });
-    if (!response.ok) {
-      throw new Error("Failed to load clinic logo");
-    }
-    const blob = await response.blob();
-    return URL.createObjectURL(blob);
+    return URL.createObjectURL(await fetchClinicLogoBlob(logoUrl));
   };
 
   const validateLogoFile = (file: File): string | null => {
@@ -2203,7 +2167,7 @@ export default function Clinics() {
       setSelectedClinic(null);
       editClinicForm.reset();
       resetEditLocationFields();
-      fetchClinics(); // Refresh the list
+      fetchClinics(true); // Refresh the list after mutation
     } catch (error) {
       console.error("Error updating clinic:", error);
       toast({

@@ -32,6 +32,7 @@ import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { normalizeAppRole } from "@/constants/roles";
 import { startPatientWalletRecharge, type WalletRechargePaymentMethod } from "@/lib/patientWalletRecharge";
 import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
+import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -322,16 +323,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       setIsPlanLoading(true);
       setPlanError("");
       try {
-        const token = getAuthToken();
-        const response = await fetch(`${API_ROOT}/clinics/my-clinics`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result?.message || "Unable to load plan details");
-        }
-
-        const clinics = Array.isArray(result?.clinics) ? result.clinics : [];
+        const clinics = (await fetchMyClinics()) as ClinicPlanDetails[];
         const selectedClinicId = String(
           activeClinicId ?? activeClinic?.id ?? user?.clinic_id ?? user?.clinicId ?? "",
         );

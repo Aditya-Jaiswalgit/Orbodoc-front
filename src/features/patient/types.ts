@@ -26,6 +26,13 @@ export interface PaginatedPatientData {
   page: number;
   limit: number;
   data: ApiPatient[];
+  stats?: {
+    total_patients: number;
+    active_patients: number;
+    inactive_patients: number;
+    today_visits: number;
+    new_this_week: number;
+  };
 }
 
 export interface PatientApiResponse {
