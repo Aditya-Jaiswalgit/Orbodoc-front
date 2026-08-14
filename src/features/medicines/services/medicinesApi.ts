@@ -97,7 +97,9 @@ export const fetchMedicinesPage = async ({
 
   const finalUrl = `${url}?${params.toString()}`;
   const response = await fetch(finalUrl, { headers: getJsonHeaders(token) });
-  const result = await parseResponseJson<ApiResponse<PaginatedData | Medicine[]>>(
+  const result = await parseResponseJson<
+    ApiResponse<PaginatedData | Medicine[] | { medicines: Medicine[]; count: number }>
+  >(
     response,
   );
 
@@ -121,7 +123,15 @@ export const fetchMedicinesPage = async ({
       totalItems: items.length,
       limit: items.length || limit,
     };
-  } else if (result.data?.data) {
+  } else if ("medicines" in result.data && Array.isArray(result.data.medicines)) {
+    items = result.data.medicines;
+    pagination = {
+      currentPage: 1,
+      totalPages: 1,
+      totalItems: Number(result.data.count ?? items.length),
+      limit: items.length || limit,
+    };
+  } else if ("data" in result.data && result.data.data) {
     items = result.data.data;
     pagination = {
       currentPage: result.data.page,

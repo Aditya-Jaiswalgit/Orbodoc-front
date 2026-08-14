@@ -1,5 +1,10 @@
 import type { ApiPatient, PatientForTable } from "./types";
 
+const isActiveValue = (value: ApiPatient["is_active"]) =>
+  value === true ||
+  value === 1 ||
+  ["1", "true", "active"].includes(String(value ?? "").trim().toLowerCase());
+
 export const normalizeGenderValue = (
   value?: string | null,
 ): "Male" | "Female" | "Other" => {
@@ -34,7 +39,7 @@ export const transformPatient = (apiPatient: ApiPatient): PatientForTable => {
     state: apiPatient.state || "",
     emergencyContactName: apiPatient.emergency_contact_name || "",
     emergencyRelation: apiPatient.emergency_relation || "",
-    status: apiPatient.is_active ? "Active" : "Inactive",
+    status: isActiveValue(apiPatient.is_active) ? "Active" : "Inactive",
     registrationDate: new Date(apiPatient.created_at).toLocaleDateString(),
     lastVisit: apiPatient.last_visit
       ? new Date(apiPatient.last_visit).toLocaleDateString()

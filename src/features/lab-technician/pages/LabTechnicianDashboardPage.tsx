@@ -1,5 +1,10 @@
 ﻿import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getTodayDateKey,
+  getWeekToDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { TestTube, Clock, CheckCircle, Upload } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -68,28 +73,34 @@ export function LabTechnicianDashboard() {
           value={String(data.pending_tests ?? 0)}
           icon={<Clock className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/lab/tests"
+          to={buildDashboardPath("/lab/tests", { status: "pending" })}
         />
         <StatCard
           title="Completed Today"
           value={String(data.completed_today ?? 0)}
           icon={<CheckCircle className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/lab/reports"
+          to={buildDashboardPath("/lab/reports", {
+            status: "completed",
+            date: getTodayDateKey(),
+          })}
         />
         <StatCard
           title="Completed This Week"
           value={String(data.completed_week ?? 0)}
           icon={<TestTube className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/lab/reports"
+          to={buildDashboardPath("/lab/reports", {
+            ...getWeekToDateRange(),
+            status: "completed",
+          })}
         />
         <StatCard
           title="Total Uploaded"
           value={String(data.total_uploaded ?? 0)}
           icon={<Upload className="w-6 h-6" />}
           iconClassName="bg-accent text-accent-foreground"
-          to="/lab/reports"
+          to={buildDashboardPath("/lab/reports", { status: "uploaded" })}
         />
       </div>
 

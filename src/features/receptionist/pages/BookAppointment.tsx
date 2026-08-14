@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { API_ROOT } from "@/config/api";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
 import { useAuth as useAuthContext } from "@/contexts/AuthContext";
@@ -103,6 +103,7 @@ import {
 export default function BookAppointment() {
   const { useEffect, useMemo, useRef, useState } = React;
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { token, isLoading, user, role, activeClinicId, assignedClinics } =
     useAuthContext();
   const appointmentAccess = useObjectPermission("appointments");
@@ -182,9 +183,12 @@ export default function BookAppointment() {
       sessionStorage.getItem("clinic_id") ??
       "",
   );
-  const [selectedClinicId, setSelectedClinicId] = useState<string>(clinicId);
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const [selectedClinicId, setSelectedClinicId] = useState<string>(
+    dashboardClinicId || clinicId,
+  );
   const [appointmentClinicFilter, setAppointmentClinicFilter] = useState<string>(
-    currentRole === "patient" ? "all" : clinicId || "all",
+    currentRole === "patient" ? "all" : dashboardClinicId || clinicId || "all",
   );
   const [clinicOptions, setClinicOptions] = useState<
     Array<{ id: string; name: string }>
@@ -324,12 +328,31 @@ export default function BookAppointment() {
   const [showPatientResults, setShowPatientResults] = useState(false);
   const [showAddPatientForm, setShowAddPatientForm] = useState(true);
   const [appointmentSearch, setAppointmentSearch] = useState("");
-  const [appointmentStatusFilter, setAppointmentStatusFilter] = useState("all");
+  const initialAppointmentStatus = String(searchParams.get("status") || "all")
+    .trim()
+    .toLowerCase();
+  const [appointmentStatusFilter, setAppointmentStatusFilter] = useState(
+    ["approved", "pending", "complete", "cancel"].includes(initialAppointmentStatus)
+      ? initialAppointmentStatus
+      : "all",
+  );
   const [appointmentDoctorFilter, setAppointmentDoctorFilter] =
     useState("all");
-  const [appointmentFilterDate, setAppointmentFilterDate] = useState<
-    Date | undefined
-  >(undefined);
+  const initialAppointmentDate = (() => {
+    const value = String(searchParams.get("date") || "").trim();
+    if (!value) return undefined;
+    const parsedDate = parse(value, "yyyy-MM-dd", new Date());
+    return isValid(parsedDate) ? parsedDate : undefined;
+  })();
+  const [appointmentFilterDate, setAppointmentFilterDate] = useState<Date | undefined>(
+    initialAppointmentDate,
+  );
+  const [appointmentDateFrom, setAppointmentDateFrom] = useState(
+    String(searchParams.get("date_from") || "").trim(),
+  );
+  const [appointmentDateTo, setAppointmentDateTo] = useState(
+    String(searchParams.get("date_to") || "").trim(),
+  );
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [newPatient, setNewPatient] = useState({
     full_name: "",
@@ -450,6 +473,8 @@ export default function BookAppointment() {
     appointmentStatusFilter,
     appointmentDoctorFilter,
     appointmentFilterDate,
+    appointmentDateFrom,
+    appointmentDateTo,
     appointmentClinicFilter,
     isLoading,
     token,
@@ -555,6 +580,10 @@ export default function BookAppointment() {
         params.append("search", appointmentSearch.trim());
       if (appointmentFilterDate)
         params.append("date", format(appointmentFilterDate, "yyyy-MM-dd"));
+      if (!appointmentFilterDate && appointmentDateFrom)
+        params.append("date_from", appointmentDateFrom);
+      if (!appointmentFilterDate && appointmentDateTo)
+        params.append("date_to", appointmentDateTo);
       const response = await fetch(
         `${API_ROOT}/appointments?${params.toString()}`,
         {
@@ -2335,11 +2364,24 @@ export default function BookAppointment() {
   const totalPages = Math.ceil(pagination.total / pagination.limit);
   const startItem = (pagination.page - 1) * pagination.limit + 1;
   const endItem = Math.min(startItem + pagination.limit - 1, pagination.total);
+  const appointmentDateRangeLabel =
+    !appointmentFilterDate && (appointmentDateFrom || appointmentDateTo)
+      ? appointmentDateFrom && appointmentDateTo
+        ? `${formatDisplayDate(appointmentDateFrom)} - ${formatDisplayDate(appointmentDateTo)}`
+        : appointmentDateFrom
+          ? `From ${formatDisplayDate(appointmentDateFrom)}`
+          : `Up to ${formatDisplayDate(appointmentDateTo)}`
+      : "";
+  const handleAppointmentFilterDateChange = (value: Date | undefined) => {
+    setAppointmentFilterDate(value);
+    setAppointmentDateFrom("");
+    setAppointmentDateTo("");
+  };
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <AppointmentsSection appointmentAccess={appointmentAccess} prescriptionAccess={prescriptionAccess} clinicOptions={clinicOptions} appointmentClinicFilter={appointmentClinicFilter} setAppointmentClinicFilter={handleAppointmentClinicFilterChange} selectedClinicId={selectedClinicId} setSelectedClinicId={setSelectedClinicId} currentRole={currentRole} fetchAppointments={fetchAppointments} appointmentsLoading={appointmentsLoading} visibleColumns={visibleColumns} toggleColumnVisibility={toggleColumnVisibility} appointmentSearch={appointmentSearch} setAppointmentSearch={setAppointmentSearch} appointmentStatusFilter={appointmentStatusFilter} setAppointmentStatusFilter={setAppointmentStatusFilter} appointmentDoctorFilter={appointmentDoctorFilter} setAppointmentDoctorFilter={setAppointmentDoctorFilter} doctors={doctors} appointmentFilterDate={appointmentFilterDate} setAppointmentFilterDate={setAppointmentFilterDate} appointments={appointments} prescriptionByAppointment={prescriptionByAppointment} canManageAppointmentActions={canManageAppointmentActions} markAppointmentCompleted={markAppointmentCompleted} cancelAppointment={cancelAppointment} openAddPrescription={openAddPrescription} openAppointmentCall={openAppointmentCall} fetchPrescriptionByAppointment={fetchPrescriptionByAppointment} printPrescription={printPrescription} downloadPrescriptionPDF={downloadPrescriptionPDF} sharePrescriptionOnWhatsApp={sharePrescriptionOnWhatsApp} sharePrescriptionByEmail={sharePrescriptionByEmail} pagination={pagination} pageSize={pageSize} handlePageSizeChange={handlePageSizeChange} handlePageChange={handlePageChange} totalPages={totalPages} startItem={startItem} endItem={endItem} />
+        <AppointmentsSection appointmentAccess={appointmentAccess} prescriptionAccess={prescriptionAccess} clinicOptions={clinicOptions} appointmentClinicFilter={appointmentClinicFilter} setAppointmentClinicFilter={handleAppointmentClinicFilterChange} selectedClinicId={selectedClinicId} setSelectedClinicId={setSelectedClinicId} currentRole={currentRole} fetchAppointments={fetchAppointments} appointmentsLoading={appointmentsLoading} visibleColumns={visibleColumns} toggleColumnVisibility={toggleColumnVisibility} appointmentSearch={appointmentSearch} setAppointmentSearch={setAppointmentSearch} appointmentStatusFilter={appointmentStatusFilter} setAppointmentStatusFilter={setAppointmentStatusFilter} appointmentDoctorFilter={appointmentDoctorFilter} setAppointmentDoctorFilter={setAppointmentDoctorFilter} doctors={doctors} appointmentFilterDate={appointmentFilterDate} appointmentDateRangeLabel={appointmentDateRangeLabel} setAppointmentFilterDate={handleAppointmentFilterDateChange} appointments={appointments} prescriptionByAppointment={prescriptionByAppointment} canManageAppointmentActions={canManageAppointmentActions} markAppointmentCompleted={markAppointmentCompleted} cancelAppointment={cancelAppointment} openAddPrescription={openAddPrescription} openAppointmentCall={openAppointmentCall} fetchPrescriptionByAppointment={fetchPrescriptionByAppointment} printPrescription={printPrescription} downloadPrescriptionPDF={downloadPrescriptionPDF} sharePrescriptionOnWhatsApp={sharePrescriptionOnWhatsApp} sharePrescriptionByEmail={sharePrescriptionByEmail} pagination={pagination} pageSize={pageSize} handlePageSizeChange={handlePageSizeChange} handlePageChange={handlePageChange} totalPages={totalPages} startItem={startItem} endItem={endItem} />
 
         <PrescriptionDialog prescriptionModalOpen={prescriptionModalOpen} setPrescriptionModalOpen={setPrescriptionModalOpen} editingPrescriptionId={editingPrescriptionId} selectedAppointment={selectedAppointment} prescriptionData={prescriptionData} setPrescriptionData={setPrescriptionData} addMedicineRow={addMedicineRow} editingMedicineRow={editingMedicineRow} setEditingMedicineRow={setEditingMedicineRow} removeMedicineItem={removeMedicineItem} medicineSuggestRow={medicineSuggestRow} setMedicineSuggestRow={setMedicineSuggestRow} updateMedicineItemField={updateMedicineItemField} medicineCatalog={medicineCatalog} getMedicineSuggestions={getMedicineSuggestions} computeAutoQty={computeAutoQty} selectedLabTests={selectedLabTests} showLabTestForm={showLabTestForm} setShowLabTestForm={setShowLabTestForm} editingLabTestIndex={editingLabTestIndex} labTestInputName={labTestInputName} setLabTestInputName={setLabTestInputName} filteredLabTestCatalog={filteredLabTestCatalog} cancelLabTestForm={cancelLabTestForm} addLabTestDraft={addLabTestDraft} openEditLabTestDraft={openEditLabTestDraft} removeLabTestDraft={removeLabTestDraft} submitPrescription={submitPrescription} prescriptionLoading={prescriptionLoading} patientPhotoFile={patientPhotoFile} setPatientPhotoFile={setPatientPhotoFile} />
         <BillingDialog billModalOpen={billModalOpen} setBillModalOpen={setBillModalOpen} existingBillId={existingBillId} billAppointment={billAppointment} billLoading={billLoading} billData={billData} setBillData={setBillData} billItemInput={billItemInput} handleBillItemChange={handleBillItemChange} addBillItem={addBillItem} removeBillItem={removeBillItem} recalcBillTotals={recalcBillTotals} submitBill={submitBill} />

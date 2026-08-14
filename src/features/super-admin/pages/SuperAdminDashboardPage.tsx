@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import { buildDashboardPath } from "@/features/dashboard/utils/dashboardLinks";
 import { Building2, Users, Activity, Wallet } from "lucide-react";
 import { fetchSuperAdminDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -87,28 +88,30 @@ export function SuperAdminDashboard() {
           value={String(data.total_clinics ?? 0)}
           icon={<Building2 className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/clinics"
+          to={buildDashboardPath("/clinics", { status: "all" })}
         />
         <StatCard
           title="Active Clinics"
           value={String(data.active_clinics ?? 0)}
           icon={<Building2 className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/clinics"
+          to={buildDashboardPath("/clinics", { status: "active" })}
         />
         <StatCard
           title="Active Staff"
           value={String(data.active_staff ?? 0)}
           icon={<Users className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/admin/user-role-management/create-user"
+          to={buildDashboardPath("/admin/user-role-management/create-user", {
+            status: "active",
+          })}
         />
         <StatCard
           title="Active Patients"
           value={String(data.active_patients ?? 0)}
           icon={<Activity className="w-6 h-6" />}
           iconClassName="bg-accent text-accent-foreground"
-          to="/patients"
+          to={buildDashboardPath("/patients", { status: "active" })}
         />
       </div>
 

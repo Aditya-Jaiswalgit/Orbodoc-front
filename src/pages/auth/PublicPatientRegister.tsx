@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { format } from "date-fns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BadgeCheck, HeartHandshake, Loader2, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { AuthFonts } from "@/components/auth/AuthFonts";
 import { AuthLeftPanel } from "@/components/auth/AuthLeftPanel";
@@ -13,9 +12,11 @@ import { AnimatedHomeLink } from "@/components/auth/AnimatedHomeLink";
 import { useIndiaLocations } from "@/components/patients/add-patient/useIndiaLocations";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { SearchableDatePicker } from "@/components/ui/searchable-date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_ROOT } from "@/config/api";
 import { bloodGroups } from "@/data/mockPatientData";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   isTenDigitPhone,
   TEN_DIGIT_PHONE_MESSAGE,
@@ -54,6 +55,8 @@ const patientFeatures = [
 ];
 
 export default function PublicPatientRegister() {
+  const navigate = useNavigate();
+  const { loginPatient } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -127,8 +130,20 @@ export default function PublicPatientRegister() {
         throw new Error(result?.message || "Patient registration failed");
       }
 
-      setSuccessMessage("Patient registration completed. You can now log in with your mobile number and password.");
-      form.reset(defaultValues);
+      setSuccessMessage("Patient registration completed. Opening your dashboard...");
+      try {
+        await loginPatient(values.phone, values.password);
+        form.reset(defaultValues);
+        navigate("/dashboard", {
+          replace: true,
+          state: { registrationSuccess: true },
+        });
+      } catch {
+        form.reset(defaultValues);
+        setError(
+          "Registration completed, but automatic login failed. Please log in with your mobile number and password.",
+        );
+      }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Patient registration failed");
     } finally {
@@ -211,11 +226,20 @@ export default function PublicPatientRegister() {
                     <FormField
                       control={form.control}
                       name="dateOfBirth"
-                      render={({ field }) => (
+                      render={({ field, fieldState }) => (
                         <FormItem>
                           <FormLabel>Date of Birth <span className="text-red-500">*</span></FormLabel>
                           <FormControl>
-                            <Input type="date" max={format(new Date(), "yyyy-MM-dd")} {...field} />
+                            <SearchableDatePicker
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              placeholder="Select date of birth"
+                              fromYear={1900}
+                              toYear={new Date().getFullYear()}
+                              maxDate={new Date()}
+                              invalid={Boolean(fieldState.error)}
+                              className="h-12 rounded-xl border-slate-200 bg-slate-50/70"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

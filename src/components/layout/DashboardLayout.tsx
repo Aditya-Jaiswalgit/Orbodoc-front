@@ -176,11 +176,18 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
   const objectUrlRef = useRef<string>("");
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationState = location.state as {
+    fromDashboard?: boolean;
+    fromClinicManagement?: boolean;
+    clinicManagementFromDashboard?: boolean;
+  } | null;
+  const showBackToClinicManagement =
+    location.pathname !== "/clinics" &&
+    Boolean(navigationState?.fromClinicManagement);
   const showBackToDashboard =
     location.pathname !== "/dashboard" &&
-    Boolean(
-      (location.state as { fromDashboard?: boolean } | null)?.fromDashboard,
-    );
+    !showBackToClinicManagement &&
+    Boolean(navigationState?.fromDashboard);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -1481,7 +1488,23 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
 
         {/* Main Content */}
         <main className="dashboard-main-container min-h-0 w-full max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 [container-type:inline-size] [scrollbar-gutter:stable] sm:p-4 lg:p-6">
-          {showBackToDashboard ? (
+          {showBackToClinicManagement ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                navigate("/clinics", {
+                  state: navigationState?.clinicManagementFromDashboard
+                    ? { fromDashboard: true }
+                    : undefined,
+                })
+              }
+              className="dashboard-back-button mb-4 gap-2 rounded-full bg-background/90 shadow-sm backdrop-blur transition-all hover:-translate-x-1 hover:border-primary/30 hover:bg-primary/5 hover:text-primary hover:shadow-md"
+            >
+              <ArrowLeft className="dashboard-back-icon h-4 w-4" />
+              Back to Clinic Management
+            </Button>
+          ) : showBackToDashboard ? (
             <Button
               type="button"
               variant="outline"

@@ -13,6 +13,7 @@ import type {
 import { transformPatient } from "@/features/patient/utils";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
 import { fetchMyClinics } from "@/services/api/clinics/myClinics";
+import { useSearchParams } from "react-router-dom";
 
 interface UsePatientListParams {
   isSuperAdmin: boolean;
@@ -27,9 +28,16 @@ export const usePatientList = ({
   userClinicId,
   onUnauthorized,
 }: UsePatientListParams) => {
+  const [searchParams] = useSearchParams();
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const dashboardStatus = String(searchParams.get("status") || "all")
+    .trim()
+    .toLowerCase();
   const [patients, setPatients] = useState<ApiPatient[]>([]);
   const [clinics, setClinics] = useState<ClinicOption[]>([]);
-  const [selectedClinicId, setSelectedClinicId] = useState(() => userClinicId);
+  const [selectedClinicId, setSelectedClinicId] = useState(
+    () => dashboardClinicId || userClinicId,
+  );
   const [loading, setLoading] = useState(false);
   const [patientsAccessDenied, setPatientsAccessDenied] = useState(false);
   const [statusCounts, setStatusCounts] = useState({
@@ -43,7 +51,13 @@ export const usePatientList = ({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedGender, setSelectedGender] = useState("all");
   const [selectedBloodGroup, setSelectedBloodGroup] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState(
+    dashboardStatus === "active"
+      ? "Active"
+      : dashboardStatus === "inactive"
+        ? "Inactive"
+        : "all",
+  );
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [columnVisibility, setColumnVisibility] =
     useState<PatientColumnVisibility>(DEFAULT_PATIENT_COLUMN_VISIBILITY);
@@ -84,7 +98,11 @@ export const usePatientList = ({
       });
       const clinicId = isSuperAdmin || isClinicAdmin ? selectedClinicId : userClinicId;
       if (clinicId && clinicId !== "all") params.append("clinic_id", clinicId);
-      if (selectedStatus !== "all") params.append("is_active", selectedStatus === "Active" ? "1" : "0");
+      if (selectedStatus !== "all")
+        params.append(
+          "is_active",
+          selectedStatus.trim().toLowerCase() === "active" ? "1" : "0",
+        );
       if (selectedBloodGroup !== "all") params.append("blood_group", selectedBloodGroup);
       if (debouncedSearch) params.append("search", debouncedSearch);
 

@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { useSearchParams } from "react-router-dom";
 import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 import {
   Card,
@@ -219,6 +220,11 @@ const columnDefinitions = [
 ];
 
 export default function TreatmentBills() {
+  const [searchParams] = useSearchParams();
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const dashboardBillDate = String(searchParams.get("date") || "").trim();
+  const dashboardBillDateFrom = String(searchParams.get("date_from") || "").trim();
+  const dashboardBillDateTo = String(searchParams.get("date_to") || "").trim();
   const { token, isLoading, user, role, activeClinicId, activeClinic } =
     useAuth();
   const [loading, setLoading] = useState(false);
@@ -276,7 +282,9 @@ export default function TreatmentBills() {
       sessionStorage.getItem("clinic_id") ??
       "",
   ).trim();
-  const [selectedClinicId, setSelectedClinicId] = useState<string>(clinicId);
+  const [selectedClinicId, setSelectedClinicId] = useState<string>(
+    dashboardClinicId || clinicId,
+  );
   const [clinicOptions, setClinicOptions] = useState<
     Array<{ id: string; name: string }>
   >([]);
@@ -315,7 +323,9 @@ export default function TreatmentBills() {
 
   // Search and filter
   const [billSearch, setBillSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(
+    String(searchParams.get("status") || "all").trim().toLowerCase(),
+  );
 
   // Form state
   // Initial useState and resetBillForm — add phone: ""
@@ -474,6 +484,11 @@ export default function TreatmentBills() {
       if (statusFilter !== "all") params.append("status", statusFilter);
       if (billSearch.trim()) params.append("search", billSearch.trim());
       if (selectedClinicId) params.append("clinic_id", selectedClinicId);
+      if (dashboardBillDate) params.append("date", dashboardBillDate);
+      if (!dashboardBillDate && dashboardBillDateFrom)
+        params.append("date_from", dashboardBillDateFrom);
+      if (!dashboardBillDate && dashboardBillDateTo)
+        params.append("date_to", dashboardBillDateTo);
 
       const response = await fetch(
         `${API_ROOT}/treatment-bills?${params.toString()}`,
@@ -541,6 +556,9 @@ export default function TreatmentBills() {
     statusFilter,
     billSearch,
     selectedClinicId,
+    dashboardBillDate,
+    dashboardBillDateFrom,
+    dashboardBillDateTo,
   ]);
 
   const fetchPatients = useCallback(async () => {

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Card,
   CardContent,
@@ -328,6 +329,7 @@ export default function RolePermissionsPage({
 }: {
   section?: RolePermissionsSection;
 }) {
+  const [searchParams] = useSearchParams();
   const PAGE_SIZE = DEFAULT_PAGE_SIZE;
   const { user, role, isMultiPlan, assignedClinics, activeClinicId } = useAuth();
   const normalizedRole = normalizeRoleName(role || "");
@@ -366,7 +368,9 @@ export default function RolePermissionsPage({
 
   const [searchText, setSearchText] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(
+    searchParams.get("status") === "active" ? "active" : "all",
+  );
   const [clinicFilter, setClinicFilter] = useState("all");
 
   const [selectedUserId, setSelectedUserId] = useState<string>("");

@@ -9,7 +9,7 @@ export interface ApiPatient {
   city?: string | null;
   state?: string | null;
   age?: number | null;
-  is_active: boolean;
+  is_active: boolean | number | string;
   created_at: string;
   date_of_birth: string | null;
   blood_group: string | null;

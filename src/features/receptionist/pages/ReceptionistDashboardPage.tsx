@@ -1,5 +1,10 @@
 ﻿import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getTodayDateKey,
+  getUpcomingDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { Users, Calendar, Clock, AlertCircle } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -83,28 +88,28 @@ export function ReceptionistDashboard() {
           value={String(data.total_patients ?? 0)}
           icon={<Users className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/patients"
+          to={buildDashboardPath("/patients", { status: "all" })}
         />
         <StatCard
           title="Today's Appointments"
           value={String(data.today_appointments ?? 0)}
           icon={<Calendar className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", { date: getTodayDateKey() })}
         />
         <StatCard
           title="Upcoming"
           value={String(data.upcoming_appointments ?? 0)}
           icon={<Clock className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", getUpcomingDateRange())}
         />
         <StatCard
           title="Pending Approvals"
           value={String(data.pending_approvals ?? 0)}
           icon={<AlertCircle className="w-6 h-6" />}
           iconClassName="bg-accent text-accent-foreground"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", { status: "pending" })}
         />
       </div>
 

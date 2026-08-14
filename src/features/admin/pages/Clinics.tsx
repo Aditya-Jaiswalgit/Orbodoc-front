@@ -3,6 +3,7 @@ import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 import { fetchClinicLogoBlob } from "@/services/api/clinics/clinicLogo";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { buildDashboardPath } from "@/features/dashboard/utils/dashboardLinks";
 import { format } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { z } from "zod";
@@ -499,7 +500,10 @@ export default function Clinics() {
   );
   const openDashboardModule = (path: string) => {
     navigate(path, {
-      state: cameFromDashboard ? { fromDashboard: true } : undefined,
+      state: {
+        fromClinicManagement: true,
+        clinicManagementFromDashboard: cameFromDashboard,
+      },
     });
   };
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -514,7 +518,12 @@ export default function Clinics() {
       ),
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("active");
+  const dashboardClinicStatus = new URLSearchParams(location.search).get("status");
+  const [statusFilter, setStatusFilter] = useState<string>(
+    dashboardClinicStatus === "all" || dashboardClinicStatus === "inactive"
+      ? dashboardClinicStatus
+      : "active",
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
 
@@ -2336,7 +2345,10 @@ export default function Clinics() {
                     label: "Appointments",
                     value: clinicDashboardStats.appointments_today,
                     helper: "Scheduled on this date",
-                    path: "/appointments",
+                    path: buildDashboardPath("/appointments", {
+                      clinic_id: selectedClinicId,
+                      date: dashboardDateValue,
+                    }),
                     icon: CalendarDays,
                     tone: "bg-cyan-500/10 text-cyan-700",
                   },
@@ -2344,7 +2356,11 @@ export default function Clinics() {
                     label: "Completed",
                     value: clinicDashboardStats.completed_today,
                     helper: "Visits completed",
-                    path: "/appointments",
+                    path: buildDashboardPath("/appointments", {
+                      clinic_id: selectedClinicId,
+                      date: dashboardDateValue,
+                      status: "complete",
+                    }),
                     icon: CheckCircle2,
                     tone: "bg-emerald-500/10 text-emerald-700",
                   },
@@ -2352,7 +2368,11 @@ export default function Clinics() {
                     label: "Cancelled",
                     value: clinicDashboardStats.cancelled_today,
                     helper: "Appointments cancelled",
-                    path: "/appointments",
+                    path: buildDashboardPath("/appointments", {
+                      clinic_id: selectedClinicId,
+                      date: dashboardDateValue,
+                      status: "cancel",
+                    }),
                     icon: XCircle,
                     tone: "bg-rose-500/10 text-rose-700",
                   },
@@ -2368,7 +2388,10 @@ export default function Clinics() {
                         Number(clinicDashboardStats.medicine_revenue_today || 0),
                     ),
                     helper: "Treatment + medicine",
-                    path: "/billing/treatment",
+                    path: buildDashboardPath("/billing/treatment", {
+                      clinic_id: selectedClinicId,
+                      date: dashboardDateValue,
+                    }),
                     icon: IndianRupee,
                     tone: "bg-violet-500/10 text-violet-700",
                   },
@@ -2413,9 +2436,9 @@ export default function Clinics() {
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {[
-                    { label: "Active Patients", value: clinicDashboardStats.total_active_patients, path: "/patients", icon: Users, tone: "text-teal-700 bg-teal-500/10" },
-                    { label: "Pending Lab Tests", value: clinicDashboardStats.pending_lab_tests, path: "/lab/tests", icon: Calendar, tone: "text-amber-700 bg-amber-500/10" },
-                    { label: "Low Stock Medicines", value: clinicDashboardStats.low_stock_medicines, path: "/medicines", icon: Pill, tone: "text-orange-700 bg-orange-500/10" },
+                    { label: "Active Patients", value: clinicDashboardStats.total_active_patients, path: buildDashboardPath("/patients", { clinic_id: selectedClinicId, status: "active" }), icon: Users, tone: "text-teal-700 bg-teal-500/10" },
+                    { label: "Pending Lab Tests", value: clinicDashboardStats.pending_lab_tests, path: buildDashboardPath("/lab/tests", { clinic_id: selectedClinicId, status: "pending" }), icon: Calendar, tone: "text-amber-700 bg-amber-500/10" },
+                    { label: "Low Stock Medicines", value: clinicDashboardStats.low_stock_medicines, path: buildDashboardPath("/medicines", { clinic_id: selectedClinicId, stock: "low" }), icon: Pill, tone: "text-orange-700 bg-orange-500/10" },
                   ].map((item, index) => {
                     const Icon = item.icon;
                     return (

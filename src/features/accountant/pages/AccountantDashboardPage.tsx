@@ -1,5 +1,11 @@
 ﻿import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getMonthToDateRange,
+  getTodayDateKey,
+  getWeekToDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { IndianRupee, TrendingUp, FileText, AlertCircle } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -104,28 +110,28 @@ export function AccountantDashboard() {
           value={`₹${data.today_revenue}`}
           icon={<IndianRupee className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/billing/treatment"
+          to={buildDashboardPath("/billing/treatment", { date: getTodayDateKey() })}
         />
         <StatCard
           title="Week Revenue"
           value={`₹${data.week_revenue}`}
           icon={<TrendingUp className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/billing/treatment"
+          to={buildDashboardPath("/billing/treatment", getWeekToDateRange())}
         />
         <StatCard
           title="Month Revenue"
           value={`₹${data.month_revenue}`}
           icon={<IndianRupee className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/billing/treatment"
+          to={buildDashboardPath("/billing/treatment", getMonthToDateRange())}
         />
         <StatCard
           title="Pending Payments"
           value={data.pending_payments.toString()}
           icon={<AlertCircle className="w-6 h-6" />}
           iconClassName="bg-accent text-accent-foreground"
-          to="/billing/treatment"
+          to={buildDashboardPath("/billing/treatment", { status: "pending" })}
         />
       </div>
 

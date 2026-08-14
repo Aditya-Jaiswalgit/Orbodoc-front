@@ -14,6 +14,19 @@ export default function PatientsPage() {
   const { user, role, activeClinicId } = useAuth();
   const isSuperAdmin = role === "super_admin";
   const isClinicAdmin = role === "clinic_admin";
+  const isPatient = String(
+    role ||
+      (user as { role?: string; roleName?: string; role_name?: string } | null)
+        ?.role ||
+      (user as { role?: string; roleName?: string; role_name?: string } | null)
+        ?.roleName ||
+      (user as { role?: string; roleName?: string; role_name?: string } | null)
+        ?.role_name ||
+      "",
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_") === "patient";
   const userClinicId = String(
     activeClinicId ??
       (user as { activeClinicId?: string | number | null } | null)?.activeClinicId ??
@@ -44,6 +57,7 @@ export default function PatientsPage() {
           clinics={patientList.clinics}
           selectedClinicId={patientList.selectedClinicId}
           showClinicSelector={isSuperAdmin || isClinicAdmin}
+          showAddPatient={!isPatient}
           onClinicChange={(value) => {
             patientList.setSelectedClinicId(value);
             patientList.setPagination((prev) => ({ ...prev, currentPage: 1 }));

@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
 } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -250,6 +251,11 @@ const columnDefinitions = [
 ];
 
 export default function MedicineBillsPage() {
+  const [searchParams] = useSearchParams();
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const dashboardBillDate = String(searchParams.get("date") || "").trim();
+  const dashboardBillDateFrom = String(searchParams.get("date_from") || "").trim();
+  const dashboardBillDateTo = String(searchParams.get("date_to") || "").trim();
   const {
     token,
     isLoading: authLoading,
@@ -283,7 +289,8 @@ export default function MedicineBillsPage() {
   >([]);
   const [selectedClinicId, setSelectedClinicId] = useState<string>(
     String(
-      currentUser?.activeClinicId ||
+      dashboardClinicId ||
+        currentUser?.activeClinicId ||
         currentUser?.clinicId ||
         currentUser?.clinic_id ||
         "",
@@ -1148,7 +1155,7 @@ export default function MedicineBillsPage() {
 
     setLoading((prev) => ({ ...prev, bills: true }));
     try {
-      const url = new URL(`${API_ROOT}/medicine-bills`);
+      const url = new URL(`${API_ROOT}/medicine-bills`, window.location.origin);
 
       if (patientFilter.trim()) {
         url.searchParams.append("search", patientFilter.trim());
@@ -1156,6 +1163,11 @@ export default function MedicineBillsPage() {
       if (selectedClinicId) {
         url.searchParams.append("clinic_id", selectedClinicId);
       }
+      if (dashboardBillDate) url.searchParams.append("date", dashboardBillDate);
+      if (!dashboardBillDate && dashboardBillDateFrom)
+        url.searchParams.append("date_from", dashboardBillDateFrom);
+      if (!dashboardBillDate && dashboardBillDateTo)
+        url.searchParams.append("date_to", dashboardBillDateTo);
 
       const response = await fetch(url.toString(), {
         method: "GET",
@@ -1198,7 +1210,14 @@ export default function MedicineBillsPage() {
     } finally {
       setLoading((prev) => ({ ...prev, bills: false }));
     }
-  }, [token, patientFilter, selectedClinicId]);
+  }, [
+    token,
+    patientFilter,
+    selectedClinicId,
+    dashboardBillDate,
+    dashboardBillDateFrom,
+    dashboardBillDateTo,
+  ]);
 
   // Fetch single bill
   const fetchBillById = useCallback(

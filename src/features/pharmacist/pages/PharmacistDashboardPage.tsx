@@ -1,5 +1,11 @@
 ﻿import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getMonthToDateRange,
+  getTodayDateKey,
+  getWeekToDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { IndianRupee, Package, TrendingUp, ShoppingCart } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -94,28 +100,28 @@ export function PharmacistDashboard() {
           value={`₹${data.today_revenue}`}
           icon={<IndianRupee className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/billing/medicine"
+          to={buildDashboardPath("/billing/medicine", { date: getTodayDateKey() })}
         />
         <StatCard
           title="Week Revenue"
           value={`₹${data.week_revenue}`}
           icon={<TrendingUp className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/billing/medicine"
+          to={buildDashboardPath("/billing/medicine", getWeekToDateRange())}
         />
         <StatCard
           title="Month Revenue"
           value={`₹${data.month_revenue}`}
           icon={<IndianRupee className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/billing/medicine"
+          to={buildDashboardPath("/billing/medicine", getMonthToDateRange())}
         />
         <StatCard
           title="Total Medicines"
           value={String(data.total_medicines ?? 0)}
           icon={<Package className="w-6 h-6" />}
           iconClassName="bg-accent text-accent-foreground"
-          to="/medicines"
+          to={buildDashboardPath("/medicines", { stock: "all" })}
         />
       </div>
 

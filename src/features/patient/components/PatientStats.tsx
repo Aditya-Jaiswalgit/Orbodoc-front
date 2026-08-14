@@ -12,7 +12,7 @@ interface PatientStatsProps {
 const stats = [
   ["total", "Total Patients", Users, "bg-primary/10", "text-primary"],
   ["active", "Active", Activity, "bg-success/10", "text-success"],
-  ["today", "Today's Visits", Calendar, "bg-primary/10", "text-primary"],
+  ["today", "Today's Patient Registration", Calendar, "bg-primary/10", "text-primary"],
   ["week", "New This Week", UserPlus, "bg-warning/10", "text-warning"],
 ] as const;
 

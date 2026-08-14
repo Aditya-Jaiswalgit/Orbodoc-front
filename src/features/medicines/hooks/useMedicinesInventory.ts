@@ -1,19 +1,29 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { filterMedicines, getMedicineCategories, getMedicineStats } from "@/features/medicines/helpers";
 import { useMedicineActions } from "@/features/medicines/hooks/useMedicineActions";
 import { useMedicineData } from "@/features/medicines/hooks/useMedicineData";
 import { useMedicineSession } from "@/features/medicines/hooks/useMedicineSession";
 import { defaultVisibleColumns } from "@/features/medicines/constants";
 import type { MedicineVisibleColumns } from "@/features/medicines/types";
+import { useSearchParams } from "react-router-dom";
 
 export function useMedicinesInventory() {
+  const [searchParams] = useSearchParams();
+  const showLowStock = searchParams.get("stock") === "low";
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [showLowStock] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState(
+    showLowStock ? "Low Stock" : "all",
+  );
   const [visibleColumns, setVisibleColumns] = useState(defaultVisibleColumns);
 
   const session = useMedicineSession();
+  useEffect(() => {
+    const clinicId = Number(searchParams.get("clinic_id"));
+    if (Number.isFinite(clinicId) && clinicId > 0 && clinicId !== session.clinicId) {
+      session.setClinicId(clinicId);
+    }
+  }, [searchParams, session.clinicId, session.setClinicId]);
   const data = useMedicineData({
     clinicId: session.clinicId,
     searchQuery,

@@ -144,9 +144,9 @@ const normalizePayoutRequest = (request: any): ProviderPayoutRequest => ({
 });
 
 export const fetchProviderWalletSummary = async (
-  options: { force?: boolean } = {},
+  options: { force?: boolean; clinicId?: string | number } = {},
 ) => {
-  const token = getWalletCacheToken();
+  const token = `${getWalletCacheToken()}:${String(options.clinicId || "")}`;
   const cacheIsFresh =
     cachedWalletSummary !== null &&
     cachedWalletToken === token &&
@@ -159,7 +159,9 @@ export const fetchProviderWalletSummary = async (
 
   cachedWalletToken = token;
   walletSummaryRequest = api
-    .get("/provider-wallets/me")
+    .get("/provider-wallets/me", {
+      params: options.clinicId ? { clinic_id: options.clinicId } : undefined,
+    })
     .then((response) => {
       const wallet = normalizeWallet(response.data?.data?.wallet);
       cachedWalletSummary = wallet;
@@ -176,9 +178,10 @@ export const fetchProviderWalletSummary = async (
 export const fetchProviderWalletTransactions = async (
   page = 1,
   limit = 20,
+  clinicId?: string | number,
 ): Promise<{ wallet: ProviderWalletSummary; transactions: TransactionsResponse }> => {
   const response = await api.get("/provider-wallets/transactions", {
-    params: { page, limit },
+    params: { page, limit, ...(clinicId ? { clinic_id: clinicId } : {}) },
   });
 
   const payload = response.data?.data || {};
@@ -200,9 +203,10 @@ export const fetchProviderWalletTransactions = async (
 export const fetchProviderPayoutRequests = async (
   page = 1,
   limit = 20,
+  clinicId?: string | number,
 ): Promise<{ wallet: ProviderWalletSummary; payoutRequests: PayoutRequestsResponse }> => {
   const response = await api.get("/provider-wallets/payout-requests", {
-    params: { page, limit },
+    params: { page, limit, ...(clinicId ? { clinic_id: clinicId } : {}) },
   });
 
   const payload = response.data?.data || {};
@@ -222,6 +226,7 @@ export const fetchProviderPayoutRequests = async (
 };
 
 export const createProviderPayoutRequest = async (payload: {
+  clinic_id?: string | number;
   requested_amount: number;
   payout_method: "bank_transfer" | "upi";
   account_holder_name?: string;
@@ -231,7 +236,7 @@ export const createProviderPayoutRequest = async (payload: {
 }) => {
   const response = await api.post("/provider-wallets/payout-requests", payload);
   const wallet = normalizeWallet(response.data?.data?.wallet);
-  cachedWalletToken = getWalletCacheToken();
+  cachedWalletToken = `${getWalletCacheToken()}:${String(payload.clinic_id || "")}`;
   cachedWalletSummary = wallet;
   walletSummaryCachedAt = Date.now();
   return {

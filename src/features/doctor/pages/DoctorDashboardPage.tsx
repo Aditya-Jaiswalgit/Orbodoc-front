@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getTodayDateKey,
+  getUpcomingDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { Calendar, Clock, AlertCircle, Activity, WalletCards } from "lucide-react";
 import { fetchRoleDashboard } from "@/features/dashboard/services/dashboardApi";
 import {
@@ -80,21 +85,21 @@ export function DoctorDashboard() {
           value={String(data.today_appointments ?? 0)}
           icon={<Calendar className="w-6 h-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", { date: getTodayDateKey() })}
         />
         <StatCard
           title="Upcoming Appointments"
           value={String(data.upcoming_appointments ?? 0)}
           icon={<Clock className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", getUpcomingDateRange())}
         />
         <StatCard
           title="Pending Requests"
           value={String(data.pending_requests ?? 0)}
           icon={<AlertCircle className="w-6 h-6" />}
           iconClassName="bg-warning/10 text-warning"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", { status: "pending" })}
         />
         <StatCard
           title={isIndependentDoctor ? "Wallet Balance" : "Total Visits"}
@@ -119,7 +124,11 @@ export function DoctorDashboard() {
               ? "bg-cyan-500/10 text-cyan-700"
               : "bg-accent text-accent-foreground"
           }
-          to={isIndependentDoctor ? "/wallet" : "/appointments"}
+          to={
+            isIndependentDoctor
+              ? "/wallet"
+              : buildDashboardPath("/appointments", { status: "complete" })
+          }
         />
       </div>
 

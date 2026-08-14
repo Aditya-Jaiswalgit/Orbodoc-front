@@ -110,11 +110,13 @@ export function fetchLabTests(
   patientId?: string,
   clinicId?: string | number,
   search?: string,
+  status?: string,
 ) {
   const params = new URLSearchParams();
   if (patientId) params.set("patient_id", String(patientId));
   if (clinicId) params.set("clinic_id", String(clinicId));
   if (search) params.set("search", String(search));
+  if (status) params.set("status", String(status));
   const q = params.toString() ? `?${params.toString()}` : "";
   return apiRequest<PagedResponse<LabTestRecord>>(`/labs/tests${q}`);
 }

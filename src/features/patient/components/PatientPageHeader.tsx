@@ -7,6 +7,7 @@ interface PatientPageHeaderProps {
   clinics: ClinicOption[];
   selectedClinicId: string;
   showClinicSelector: boolean;
+  showAddPatient: boolean;
   onClinicChange: (clinicId: string) => void;
   onAddPatient: () => void;
   onExport: () => void;
@@ -16,6 +17,7 @@ export const PatientPageHeader = ({
   clinics,
   selectedClinicId,
   showClinicSelector,
+  showAddPatient,
   onClinicChange,
   onAddPatient,
   onExport,
@@ -43,10 +45,12 @@ export const PatientPageHeader = ({
           </SelectContent>
         </Select>
       )}
-      <Button onClick={onAddPatient} className="min-w-0 gap-2 px-3 sm:px-4">
-        <UserPlus className="w-4 h-4" />
-        Add Patient
-      </Button>
+      {showAddPatient ? (
+        <Button onClick={onAddPatient} className="min-w-0 gap-2 px-3 sm:px-4">
+          <UserPlus className="w-4 h-4" />
+          Add Patient
+        </Button>
+      ) : null}
       <Button variant="outline" onClick={onExport} className="min-w-0 gap-2 px-3 sm:px-4">
         <Download className="w-4 h-4" />
         Export

@@ -29,6 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSearchParams } from "react-router-dom";
 import {
   createProviderPayoutRequest,
   fetchProviderPayoutRequests,
@@ -73,7 +74,17 @@ const initialPayoutForm = {
 };
 
 export function ProviderWalletPage() {
-  const { user } = useAuth();
+  const { user, activeClinicId } = useAuth();
+  const [searchParams] = useSearchParams();
+  const walletClinicId = String(
+    searchParams.get("clinic_id") ||
+      activeClinicId ||
+      (user as { activeClinicId?: string | number; clinicId?: string | number } | null)
+        ?.activeClinicId ||
+      (user as { activeClinicId?: string | number; clinicId?: string | number } | null)
+        ?.clinicId ||
+      "",
+  ).trim();
   const [wallet, setWallet] = useState<ProviderWalletSummary | null>(null);
   const [transactions, setTransactions] = useState<ProviderWalletTransaction[]>([]);
   const [payoutRequests, setPayoutRequests] = useState<ProviderPayoutRequest[]>([]);
@@ -104,9 +115,9 @@ export function ProviderWalletPage() {
     try {
       setError(null);
       const [summary, history, payouts] = await Promise.all([
-        fetchProviderWalletSummary(),
-        fetchProviderWalletTransactions(1, 20),
-        fetchProviderPayoutRequests(1, 10),
+        fetchProviderWalletSummary({ clinicId: walletClinicId }),
+        fetchProviderWalletTransactions(1, 20, walletClinicId),
+        fetchProviderPayoutRequests(1, 10, walletClinicId),
       ]);
       setWallet(summary);
       window.dispatchEvent(
@@ -163,6 +174,7 @@ export function ProviderWalletPage() {
       setSubmittingPayout(true);
       setPayoutError(null);
       const result = await createProviderPayoutRequest({
+        clinic_id: walletClinicId || undefined,
         requested_amount: requestedAmount,
         payout_method: payoutForm.payout_method,
         account_holder_name: payoutForm.account_holder_name.trim(),

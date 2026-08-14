@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { RefreshButton } from "@/components/common/RefreshButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,10 +29,26 @@ import {
 } from "@/features/lab/services/labApi";
 
 export default function LabReportsPage() {
+  const [searchParams] = useSearchParams();
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const dashboardDate = String(searchParams.get("date") || "").trim();
+  const dashboardDateFrom = String(searchParams.get("date_from") || "").trim();
+  const dashboardDateTo = String(searchParams.get("date_to") || "").trim();
   const reportPermission = useObjectPermission("Lab Reports");
   const [loading, setLoading] = useState(false);
   const [reports, setReports] = useState<LabReportRecord[]>([]);
-  const reportPagination = useClientPagination(reports);
+  const filteredReports = useMemo(
+    () =>
+      reports.filter((report) => {
+        const dateKey = String(report.uploaded_at || report.created_at || "").slice(0, 10);
+        if (dashboardDate) return dateKey === dashboardDate;
+        if (dashboardDateFrom && dateKey < dashboardDateFrom) return false;
+        if (dashboardDateTo && dateKey > dashboardDateTo) return false;
+        return true;
+      }),
+    [reports, dashboardDate, dashboardDateFrom, dashboardDateTo],
+  );
+  const reportPagination = useClientPagination(filteredReports);
   const [reportFile, setReportFile] = useState<File | null>(null);
 
   const [newReport, setNewReport] = useState({
@@ -48,7 +65,9 @@ export default function LabReportsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const reportsRes = await fetchLabReports();
+      const reportsRes = await fetchLabReports(dashboardClinicId || undefined, {
+        limit: 500,
+      });
       setReports(reportsRes.data || []);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to load lab reports");
@@ -143,7 +162,7 @@ export default function LabReportsPage() {
             <Button onClick={() => void handleUpdateReport()} disabled={!reportPermission.canEdit}>PUT /labs/reports/:id</Button>
           </CardContent></Card>
 
-          <Card><CardHeader><CardTitle>Reports ({reports.length})</CardTitle></CardHeader><CardContent>
+          <Card><CardHeader><CardTitle>Reports ({filteredReports.length})</CardTitle></CardHeader><CardContent>
             <Table><TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Test</TableHead><TableHead>Technician</TableHead><TableHead>Abnormal</TableHead><TableHead>Uploaded</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>{reportPagination.paginatedItems.map((r) => (
                 <TableRow key={r.id}>
@@ -162,7 +181,7 @@ export default function LabReportsPage() {
               onPageChange={reportPagination.setCurrentPage}
               onPageSizeChange={reportPagination.setPageSize}
               pageSize={reportPagination.pageSize}
-              totalItems={reports.length}
+              totalItems={filteredReports.length}
             />
           </CardContent></Card>
         </>}

@@ -1,6 +1,10 @@
 ﻿import { useEffect, useState } from "react";
 import { Calendar, FileText, IndianRupee, Clock } from "lucide-react";
 import { StatCard } from "@/components/dashboard/StatCard";
+import {
+  buildDashboardPath,
+  getUpcomingDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 import { apiRequest } from "@/services/api/client";
 import {
   MetricBarChartCard,
@@ -91,7 +95,7 @@ export function PatientDashboard() {
           value={data.upcoming_appointments.length}
           icon={<Calendar className="h-6 w-6" />}
           iconClassName="bg-primary/10 text-primary"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", getUpcomingDateRange())}
         />
         <StatCard
           title="Lab Reports"

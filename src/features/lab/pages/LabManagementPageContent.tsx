@@ -56,6 +56,7 @@ import {
 import { toast } from "sonner";
 import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 import { useClinicBranding } from "@/components/layout/sidebar/useClinicBranding";
+import { useSearchParams } from "react-router-dom";
 import {
   fetchLabCatalog,
   fetchLabTests,
@@ -110,6 +111,9 @@ type PatientReportView = {
 };
 
 export default function LabManagementPage() {
+  const [searchParams] = useSearchParams();
+  const dashboardLabStatus = String(searchParams.get("status") || "").trim();
+  const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
   const labPermission = useObjectPermission("Lab Tests");
   const reportPermission = useObjectPermission("Lab Reports");
 
@@ -120,7 +124,9 @@ export default function LabManagementPage() {
   const [reports, setReports] = useState<LabReportRecord[]>([]);
   const checkedReportLabTestIdsRef = useRef<Set<number>>(new Set());
   const [patientFilter, setPatientFilter] = useState("");
-  const [selectedClinicId, setSelectedClinicId] = useState<string>("");
+  const [selectedClinicId, setSelectedClinicId] = useState<string>(
+    dashboardClinicId,
+  );
   const [clinicOptions, setClinicOptions] = useState<
     Array<{ id: string; name: string }>
   >([]);
@@ -963,6 +969,7 @@ export default function LabManagementPage() {
           undefined,
           selectedClinicId,
           patientFilter.trim() || undefined,
+          dashboardLabStatus || undefined,
         );
         setTests(testsRes.data || []);
         const catalogRes = await fetchLabCatalog(selectedClinicId, {
@@ -1008,7 +1015,7 @@ export default function LabManagementPage() {
     if (labPermission.canView || reportPermission.canView) {
       loadData();
     }
-  }, [patientFilter, selectedClinicId]);
+  }, [patientFilter, selectedClinicId, dashboardLabStatus]);
 
   // Test CRUD
   const handleCreateTest = async () => {

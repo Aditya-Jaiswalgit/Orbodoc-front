@@ -134,6 +134,7 @@ export function AppointmentsSection(props: any) {
     setAppointmentDoctorFilter,
     doctors,
     appointmentFilterDate,
+    appointmentDateRangeLabel,
     setAppointmentFilterDate,
     appointments,
     prescriptionByAppointment,
@@ -257,6 +258,7 @@ export function AppointmentsSection(props: any) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>
                   <SelectItem value="complete">Completed</SelectItem>
                   <SelectItem value="cancel">Cancelled</SelectItem>
@@ -296,7 +298,7 @@ export function AppointmentsSection(props: any) {
                       <span className="truncate">
                         {appointmentFilterDate
                           ? format(appointmentFilterDate, "dd MMM yyyy")
-                          : "Filter by date"}
+                          : appointmentDateRangeLabel || "Filter by date"}
                       </span>
                     </Button>
                   </PopoverTrigger>
@@ -309,7 +311,7 @@ export function AppointmentsSection(props: any) {
                     />
                   </PopoverContent>
                 </Popover>
-                {appointmentFilterDate ? (
+                {appointmentFilterDate || appointmentDateRangeLabel ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -532,7 +534,8 @@ export function AppointmentsSection(props: any) {
                       {visibleColumns.has("actions") &&
                       (canManageAppointmentActions || currentRole === "patient") ? (
                         <TableCell>
-                          <div className="flex items-center justify-end">
+                          {!isCancelledAppointment ? (
+                            <div className="flex items-center justify-end">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
@@ -626,7 +629,8 @@ export function AppointmentsSection(props: any) {
                                 ) : null}
                               </DropdownMenuContent>
                             </DropdownMenu>
-                          </div>
+                            </div>
+                          ) : null}
                         </TableCell>
                       ) : null}
                       {visibleColumns.has("share") &&

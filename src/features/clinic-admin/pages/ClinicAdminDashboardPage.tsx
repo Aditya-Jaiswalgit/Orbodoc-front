@@ -26,6 +26,10 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { PageLoadingState } from "@/components/loading/BrandedLoaders";
 import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
+import {
+  buildDashboardPath,
+  getMonthToDateRange,
+} from "@/features/dashboard/utils/dashboardLinks";
 
 interface ClinicAdminData {
   appointments_today: number;
@@ -120,7 +124,7 @@ const buildMonthlyData = (
       completed += count;
       dateStatuses.completed += count;
     }
-    if (status === "cancelled" || status === "canceled") {
+    if (status === "cancel" || status === "cancelled" || status === "canceled") {
       cancelled += count;
       dateStatuses.cancelled += count;
     }
@@ -162,23 +166,22 @@ export function ClinicAdminDashboard() {
   const [monthlyData, setMonthlyData] = useState<MonthlyClinicData | null>(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
+  const clinicId =
+    String(
+      activeClinicId ??
+        (user as { activeClinicId?: string | number | null } | null)?.activeClinicId ??
+        (user as { clinicId?: string | number | null } | null)?.clinicId ??
+        "1",
+    ).trim() || "1";
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const clinicId =
-          String(
-            activeClinicId ??
-              (user as { activeClinicId?: string | number | null } | null)?.activeClinicId ??
-              (user as { clinicId?: string | number | null } | null)?.clinicId ??
-              "1",
-          ).trim() || "1";
-
         const now = new Date();
         const [dashboard, wallet, appointmentChart, revenueSummary] = await Promise.all([
           fetchClinicAdminDashboard(clinicId),
-          fetchProviderWalletSummary(),
+          fetchProviderWalletSummary({ clinicId }),
           fetchDashboardAppointmentChart(clinicId),
           fetchDashboardRevenue(clinicId, 1),
         ]);
@@ -217,33 +220,34 @@ export function ClinicAdminDashboard() {
     month: "long",
     year: "numeric",
   }).format(new Date());
+  const monthToDateRange = getMonthToDateRange();
 
   const operationLinks = [
     {
       label: "Active Patients",
       value: data.total_active_patients,
-      to: "/patients",
+      to: buildDashboardPath("/patients", { clinic_id: clinicId, status: "active" }),
       icon: Users,
       iconClassName: "text-primary bg-primary/10",
     },
     {
       label: "Low Stock Medicines",
       value: data.low_stock_medicines,
-      to: "/medicines",
+      to: buildDashboardPath("/medicines", { clinic_id: clinicId, stock: "low" }),
       icon: Pill,
       iconClassName: "text-success bg-success/10",
     },
     {
       label: "Pending Lab Tests",
       value: data.pending_lab_tests,
-      to: "/lab/tests",
+      to: buildDashboardPath("/lab/tests", { clinic_id: clinicId, status: "pending" }),
       icon: TestTube,
       iconClassName: "text-warning bg-warning/10",
     },
     {
       label: "Wallet Overview",
       value: formatCurrency(walletBalance),
-      to: "/wallet",
+      to: buildDashboardPath("/wallet", { clinic_id: clinicId, view: "overview" }),
       icon: WalletCards,
       iconClassName: "text-cyan-700 bg-cyan-500/10",
     },
@@ -261,28 +265,36 @@ export function ClinicAdminDashboard() {
           value={monthlyData.appointments.toString()}
           icon={<Calendar className="w-6 h-6" />}
           iconClassName="bg-cyan-500/10 text-cyan-700"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", monthToDateRange)}
         />
         <StatCard
           title="Completed This Month"
           value={monthlyData.completed.toString()}
           icon={<CalendarCheck className="w-6 h-6" />}
           iconClassName="bg-success/10 text-success"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", {
+            ...monthToDateRange,
+            status: "complete",
+          })}
         />
         <StatCard
           title="Cancelled This Month"
           value={monthlyData.cancelled.toString()}
           icon={<CalendarX className="w-6 h-6" />}
           iconClassName="bg-destructive/10 text-destructive"
-          to="/appointments"
+          to={buildDashboardPath("/appointments", {
+            ...monthToDateRange,
+            status: "cancel",
+          })}
         />
         <StatCard
           title="Revenue This Month"
           value={formatCurrency(monthlyData.revenue)}
           icon={<IndianRupee className="w-6 h-6" />}
           iconClassName="bg-violet-500/10 text-violet-600"
-          to="/billing/treatment"
+          to={buildDashboardPath("/billing/treatment", {
+            ...monthToDateRange,
+          })}
         />
       </div>
 

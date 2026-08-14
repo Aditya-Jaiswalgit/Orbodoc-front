@@ -39,20 +39,20 @@ export const DashboardWelcomeHeader = ({
   onClinicChange,
   onLogoError,
 }: DashboardWelcomeHeaderProps) => (
-  <div className="dashboard-welcome-responsive flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-    <div className="min-w-0">
+  <div className="dashboard-welcome-responsive relative flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+    <div className="dashboard-welcome-copy min-w-0">
       {(clinicName || shouldShowClinicSelector) &&
         normalizedRole !== "super_admin" && (
-        <div className="dashboard-clinic-brand-row mb-3 flex min-w-0 flex-wrap items-center gap-4">
+        <div className="dashboard-clinic-brand-row mb-3 flex min-w-0 flex-wrap items-center gap-4 sm:flex-nowrap">
           {clinicLogoUrl ? (
             <img
               src={clinicLogoUrl}
               alt={clinicName}
-              className="h-8 w-8 rounded-md border border-border object-cover"
+              className="dashboard-clinic-logo h-8 w-8 shrink-0 rounded-md border border-border object-cover"
               onError={onLogoError}
             />
           ) : (
-            <div className="gradient-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
+            <div className="dashboard-clinic-logo gradient-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
               <Stethoscope className="h-4 w-4 text-primary-foreground" />
             </div>
           )}
@@ -65,7 +65,7 @@ export const DashboardWelcomeHeader = ({
                 disabled={isSwitchingClinic}
               >
                 <SelectTrigger
-                  className="dashboard-clinic-trigger clinic-select-trigger h-11 !w-[13rem] min-w-0 max-w-full rounded-xl border-teal-200/80 bg-gradient-to-r from-white to-teal-50/70 px-4 font-medium text-slate-800 shadow-[0_7px_20px_-14px_rgba(13,148,136,0.8)] transition-all hover:border-teal-300 hover:shadow-[0_10px_24px_-14px_rgba(13,148,136,0.9)] focus:ring-teal-400/30"
+                  className="dashboard-clinic-trigger clinic-select-trigger h-11 !w-[13rem] min-w-0 max-w-full rounded-xl border-teal-200/80 bg-gradient-to-r from-white to-teal-50/70 px-4 font-medium text-slate-800 shadow-[0_7px_20px_-14px_rgba(13,148,136,0.8)] transition-all hover:border-teal-300 hover:shadow-[0_10px_24px_-14px_rgba(13,148,136,0.9)] focus:ring-teal-400/30 xl:absolute xl:left-1/2 xl:top-0 xl:-translate-x-1/2"
                   aria-label="Switch clinic"
                 >
                   <SelectValue placeholder="Select clinic" />
@@ -89,15 +89,15 @@ export const DashboardWelcomeHeader = ({
           )}
         </div>
       )}
-      <h1 className="text-lg font-bold text-foreground sm:text-xl">
+      <h1 className="dashboard-greeting text-lg font-bold text-foreground sm:text-xl">
         {getGreeting()}, {user?.full_name?.trim() || "User"}!
       </h1>
-      <p className="text-muted-foreground mt-1">
+      <p className="dashboard-greeting-subtitle mt-1 text-muted-foreground">
         Here's what's happening at your clinic today.
       </p>
     </div>
-    <div className="dashboard-welcome-actions flex w-full min-w-0 items-start lg:w-auto lg:shrink-0 lg:justify-end">
-      <div className="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/80 px-4 py-3 shadow-[0_10px_28px_-20px_rgba(13,148,136,0.9)] sm:w-auto sm:min-w-[17rem]">
+    <div className="dashboard-welcome-actions flex w-full min-w-0 items-start xl:w-auto xl:shrink-0 xl:justify-end">
+      <div className="dashboard-today-card flex w-full min-w-0 items-center gap-3 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-white via-white to-teal-50/80 px-4 py-3 shadow-[0_10px_28px_-20px_rgba(13,148,136,0.9)] sm:w-auto sm:min-w-[17rem]">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-700 ring-1 ring-inset ring-teal-500/10">
           <CalendarDays className="h-5 w-5" aria-hidden="true" />
         </span>
