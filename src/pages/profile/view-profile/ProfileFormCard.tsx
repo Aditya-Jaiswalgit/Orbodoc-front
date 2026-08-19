@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar, Clock, Globe2, IndianRupee, Loader2, MapPin, Stethoscope, Upload, X } from "lucide-react";
+import { AlertTriangle, Calendar, Clock, Globe2, HeartPulse, IndianRupee, Loader2, MapPin, Phone, ShieldCheck, Stethoscope, Upload, UserRound, X } from "lucide-react";
 import { SearchableDropdown } from "@/components/landing/doctorSearch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { LocationCity, LocationCountry, LocationState, ProfileData, ProfileFormData } from "./types";
@@ -245,6 +245,53 @@ export function ProfileFormCard(props: ProfileFormCardProps) {
                     </div>
                   </>
                 ) : null}
+              </div>
+            </div>
+          </>
+        ) : null}
+
+        {props.isPatientRole ? (
+          <>
+            <Separator />
+            <div>
+              <div className="mb-4">
+                <h3 className="flex items-center gap-2 text-base font-semibold">
+                  <ShieldCheck className="h-4 w-4 text-teal-600" />
+                  Emergency & Medical Information
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">Keep these details current so your care team can respond safely.</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="emergency_contact_name" className="flex items-center gap-2"><UserRound className="h-4 w-4" />Contact Name</Label>
+                  <Input id="emergency_contact_name" name="emergency_contact_name" value={display("emergency_contact_name", props.profileData.emergency_contact_name)} onChange={props.onChange} disabled={!props.isEditing} placeholder="Emergency contact name" maxLength={100} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="emergency_contact" className="flex items-center gap-2"><Phone className="h-4 w-4" />Contact Phone</Label>
+                  <Input id="emergency_contact" name="emergency_contact" className={errorClass("emergency_contact")} inputMode="numeric" maxLength={10} value={display("emergency_contact", props.profileData.emergency_contact)} onChange={props.onChange} disabled={!props.isEditing} placeholder="10-digit phone number" />
+                  {fieldError("emergency_contact")}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="emergency_relation">Relationship</Label>
+                  <Input id="emergency_relation" name="emergency_relation" value={display("emergency_relation", props.profileData.emergency_relation)} onChange={props.onChange} disabled={!props.isEditing} placeholder="e.g., Parent, spouse" maxLength={50} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="allergies" className="flex items-center gap-2"><AlertTriangle className="h-4 w-4" />Allergies</Label>
+                  <Textarea id="allergies" name="allergies" value={display("allergies", props.profileData.allergies)} onChange={props.onChange} disabled={!props.isEditing} placeholder="Medicine, food or other allergies" rows={3} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="chronic_conditions" className="flex items-center gap-2"><HeartPulse className="h-4 w-4" />Chronic Conditions</Label>
+                  <Textarea id="chronic_conditions" name="chronic_conditions" value={display("chronic_conditions", props.profileData.chronic_conditions)} onChange={props.onChange} disabled={!props.isEditing} placeholder="e.g., Diabetes, hypertension" rows={3} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="current_medications" className="flex items-center gap-2"><Stethoscope className="h-4 w-4" />Current Medications</Label>
+                  <Textarea id="current_medications" name="current_medications" value={display("current_medications", props.profileData.current_medications)} onChange={props.onChange} disabled={!props.isEditing} placeholder="Medicine names and dosage" rows={3} />
+                </div>
+                <div className="space-y-2 min-[400px]:col-span-2 lg:col-span-3">
+                  <Label htmlFor="medical_history">Medical History</Label>
+                  <Textarea id="medical_history" name="medical_history" value={display("medical_history", props.profileData.medical_history)} onChange={props.onChange} disabled={!props.isEditing} placeholder="Previous diagnoses, surgeries or other important medical details" rows={3} />
+                </div>
               </div>
             </div>
           </>

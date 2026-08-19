@@ -2,8 +2,10 @@ import { API_ROOT } from "@/config/api";
 const API_BASE = API_ROOT.replace(/\/$/, "");
 const MAX_RETRIES_ON_429 = 0;
 const MIN_RETRY_DELAY_MS = 800;
+const GET_DEDUPE_WINDOW_MS = 2_000;
 
 const inFlightGetRequests = new Map<string, Promise<unknown>>();
+const recentGetResponses = new Map<string, { expiresAt: number; value: unknown }>();
 let rateLimitedUntil = 0;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -32,12 +34,13 @@ async function waitForRateLimitCooldown() {
   }
 }
 
-export function getAuthHeaders(headers?: HeadersInit): HeadersInit {
-  const token =
-    sessionStorage.getItem("token") ||
+const getAuthToken = () =>
     sessionStorage.getItem("token") ||
     sessionStorage.getItem("accessToken") ||
-    sessionStorage.getItem("accessToken");
+    "";
+
+export function getAuthHeaders(headers?: HeadersInit): HeadersInit {
+  const token = getAuthToken();
   return {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -50,7 +53,13 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const method = getMethod(init);
-  const dedupeKey = method === "GET" ? `${method}:${path}` : null;
+  const dedupeKey = method === "GET" ? `${method}:${getAuthToken()}:${path}` : null;
+
+  if (dedupeKey) {
+    const cached = recentGetResponses.get(dedupeKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.value as T;
+    if (cached) recentGetResponses.delete(dedupeKey);
+  }
 
   if (dedupeKey && inFlightGetRequests.has(dedupeKey)) {
     return inFlightGetRequests.get(dedupeKey) as Promise<T>;
@@ -147,6 +156,8 @@ export async function apiRequest<T>(
         );
       }
 
+      if (method !== "GET") recentGetResponses.clear();
+
       if (payload && typeof payload === "object" && "data" in payload) {
         return payload.data as T;
       }
@@ -162,7 +173,14 @@ export async function apiRequest<T>(
   }
 
   try {
-    return await requestPromise;
+    const result = await requestPromise;
+    if (dedupeKey) {
+      recentGetResponses.set(dedupeKey, {
+        expiresAt: Date.now() + GET_DEDUPE_WINDOW_MS,
+        value: result,
+      });
+    }
+    return result;
   } finally {
     if (dedupeKey) {
       inFlightGetRequests.delete(dedupeKey);

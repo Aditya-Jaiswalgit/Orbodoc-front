@@ -23,6 +23,7 @@ import {
   markNotificationAsRead,
 } from "@/features/admin/services/notificationApi";
 import { useObjectPermission } from "@/features/permissions/useObjectPermission";
+import { getNotificationDestination } from "@/features/admin/services/notificationNavigation";
 import {
   getNotificationSocket,
   type SocketNotificationPayload,
@@ -37,6 +38,8 @@ interface NotificationItem {
   time: string;
   unread: boolean;
   icon: NotificationIcon;
+  entityType?: string | null;
+  entityId?: string | number | null;
 }
 
 const getIconByText = (text?: string): NotificationIcon => {
@@ -88,6 +91,8 @@ export default function NotificationDialog() {
               time: formatTime(item.created_at || item.sent_at),
               unread: !(item.is_read === 1 || item.is_read === true),
               icon: getIconByText(`${item.not_cat_name} ${item.message}`),
+              entityType: item.entity_type,
+              entityId: item.entity_id,
             };
             return [notification.id, notification] as const;
           }),
@@ -125,6 +130,8 @@ export default function NotificationDialog() {
         time: formatTime(data.created_at),
         unread: true,
         icon: getIconByText(data.message),
+        entityType: data.entity_type,
+        entityId: data.entity_id,
       };
       setNotifications((previous) => [
         item,
@@ -177,6 +184,20 @@ export default function NotificationDialog() {
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const openNotification = async (notification: NotificationItem) => {
+    if (notification.unread && notificationPermission.canEdit) await markAsRead(notification.id);
+    setIsOpen(false);
+    navigate(getNotificationDestination(
+      {
+        entity_type: notification.entityType,
+        entity_id: notification.entityId,
+        title: notification.title,
+        message: notification.message,
+      },
+      { role, currentUserId },
+    ));
   };
 
   const clearNotifications = async () => {
@@ -296,7 +317,7 @@ export default function NotificationDialog() {
                       key={notification.id}
                       type="button"
                       className={`relative w-full px-4 py-3.5 text-left transition-colors hover:bg-slate-50 ${notification.unread ? "bg-teal-50/60" : "bg-white"}`}
-                      onClick={() => void markAsRead(notification.id)}
+                      onClick={() => void openNotification(notification)}
                     >
                       <div className="flex gap-3">
                         <div className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white">

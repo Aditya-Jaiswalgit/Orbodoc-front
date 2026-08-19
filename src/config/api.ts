@@ -14,6 +14,7 @@ export const API_ORIGIN = API_ROOT.replace(/\/api$/, "");
 export const API_LOADING_EVENT = "orbodoc:api-loading";
 
 const LEGACY_API_ROOT = "http://localhost:5000/api";
+const LEGACY_RELATIVE_API_PATHS = ["/appointments"];
 let unauthorizedRedirectSuppressedUntil = 0;
 
 export const suppressUnauthorizedRedirects = (durationMs = 2500) => {
@@ -56,6 +57,18 @@ export const handleUnauthorizedApiResponse = (url: string, status: number) => {
 };
 
 const rewriteLegacyUrl = (input: string) => {
+  const legacyRelativePath = LEGACY_RELATIVE_API_PATHS.find(
+    (path) =>
+      input === path ||
+      input.startsWith(`${path}?`) ||
+      input.startsWith(`${path}/`),
+  );
+
+  // Older appointment screens called the frontend origin directly. Keep page
+  // navigation at /appointments untouched while correcting window.fetch calls.
+  if (legacyRelativePath) {
+    return `${API_ROOT}${input}`;
+  }
   if (input.startsWith(LEGACY_API_ROOT)) {
     return `${API_ROOT}${input.slice(LEGACY_API_ROOT.length)}`;
   }

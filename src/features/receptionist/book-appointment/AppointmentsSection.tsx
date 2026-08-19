@@ -212,7 +212,12 @@ export function AppointmentsSection(props: any) {
                 <ColumnMenuContent>
                   <DropdownMenuLabel>Show / Hide Columns</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {columnDefinitions.map((col) => (
+                  {columnDefinitions
+                    .filter(
+                      (col) =>
+                        currentRole !== "patient" || col.key !== "actions",
+                    )
+                    .map((col) => (
                     <DropdownMenuCheckboxItem
                       key={col.key}
                       checked={visibleColumns.has(col.key)}
@@ -220,7 +225,7 @@ export function AppointmentsSection(props: any) {
                     >
                       {col.label}
                     </DropdownMenuCheckboxItem>
-                  ))}
+                    ))}
                 </ColumnMenuContent>
               </DropdownMenu>
             </div>
@@ -396,7 +401,7 @@ export function AppointmentsSection(props: any) {
                       Duration
                     </TableHead>
                   ) : null}
-                  {visibleColumns.has("actions") ? (
+                  {currentRole !== "patient" && visibleColumns.has("actions") ? (
                     <TableHead className="h-12 font-semibold text-foreground">
                       Action
                     </TableHead>
@@ -531,8 +536,9 @@ export function AppointmentsSection(props: any) {
                       {visibleColumns.has("duration") ? (
                         <TableCell>{item.duration_minutes || "30"} min</TableCell>
                       ) : null}
-                      {visibleColumns.has("actions") &&
-                      (canManageAppointmentActions || currentRole === "patient") ? (
+                      {currentRole !== "patient" &&
+                      visibleColumns.has("actions") &&
+                      canManageAppointmentActions ? (
                         <TableCell>
                           {!isCancelledAppointment ? (
                             <div className="flex items-center justify-end">

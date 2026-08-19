@@ -2,7 +2,7 @@ import { ReactNode, createContext, useContext, useEffect, useRef, useState } fro
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Sidebar } from "./Sidebar";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, CreditCard, Crown, IndianRupee, KeyRound, Landmark, Loader2, LogOut, Menu, Plus, ShieldCheck, Smartphone, Sparkles, UserRound, Video, WalletCards } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, Crown, IndianRupee, KeyRound, Landmark, Loader2, LogOut, Menu, Plus, ShieldCheck, Sparkles, UserRound, Video, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,12 @@ import { API_ROOT } from "@/config/api";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { normalizeAppRole } from "@/constants/roles";
-import { startPatientWalletRecharge, type WalletRechargePaymentMethod } from "@/lib/patientWalletRecharge";
+import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
+import {
+  fetchPatientWalletBalance,
+  PATIENT_WALLET_BALANCE_EVENT,
+  updatePatientWalletBalance,
+} from "@/lib/patientWalletBalance";
 import { fetchProviderWalletSummary } from "@/features/provider-wallet/services/providerWalletApi";
 import { fetchMyClinics } from "@/services/api/clinics/myClinics";
 
@@ -91,18 +96,6 @@ const formatWalletBalance = (value: number) =>
     maximumFractionDigits: 0,
   }).format(Number.isFinite(value) ? value : 0);
 
-const walletPaymentMethods: Array<{
-  value: WalletRechargePaymentMethod;
-  label: string;
-  description: string;
-  icon: typeof Smartphone;
-}> = [
-  { value: "upi", label: "UPI", description: "Any UPI app", icon: Smartphone },
-  { value: "card", label: "Card", description: "Credit or debit", icon: CreditCard },
-  { value: "netbanking", label: "Net banking", description: "All major banks", icon: Landmark },
-  { value: "wallet", label: "Mobile wallet", description: "Supported wallets", icon: WalletCards },
-];
-
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const insideDashboardShell = useContext(DashboardShellContext);
 
@@ -155,8 +148,6 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
     useState<"recharge" | "transfer">("recharge");
   const [walletRechargeAmount, setWalletRechargeAmount] = useState("500");
   const [walletAmountTouched, setWalletAmountTouched] = useState(false);
-  const [walletPaymentMethod, setWalletPaymentMethod] =
-    useState<WalletRechargePaymentMethod>("upi");
   const [isWalletRecharging, setIsWalletRecharging] = useState(false);
   const [walletTransferAmount, setWalletTransferAmount] = useState("");
   const [walletTransferMethod, setWalletTransferMethod] =
@@ -207,23 +198,16 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       setIsWalletLoading(true);
       try {
         const token = getAuthToken();
-        const [balanceResponse, payoutResponse] = await Promise.all([
-          fetch(`${API_ROOT}/wallet/balance`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          }),
+        if (!token) throw new Error("Unable to load wallet balance");
+        const [balance, payoutResponse] = await Promise.all([
+          fetchPatientWalletBalance(token),
           fetch(`${API_ROOT}/wallet/payout-requests?page=1&limit=5`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
-        const balanceResult = await balanceResponse.json().catch(() => ({}));
         const payoutResult = await payoutResponse.json().catch(() => ({}));
-        if (!balanceResponse.ok) {
-          throw new Error(
-            balanceResult?.message || "Unable to load wallet balance",
-          );
-        }
         if (!cancelled) {
-          setWalletBalance(Number(balanceResult?.data?.balance || 0));
+          setWalletBalance(balance);
           setWalletPayoutRequests(
             Array.isArray(payoutResult?.data?.data)
               ? payoutResult.data.data.map((item: any) => ({
@@ -252,6 +236,15 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       cancelled = true;
     };
   }, [isAuthenticated, isPatient, user?.id]);
+
+  useEffect(() => {
+    if (!isPatient) return;
+    const handleBalanceUpdate = (event: Event) => {
+      setWalletBalance(Number((event as CustomEvent<number>).detail || 0));
+    };
+    window.addEventListener(PATIENT_WALLET_BALANCE_EVENT, handleBalanceUpdate);
+    return () => window.removeEventListener(PATIENT_WALLET_BALANCE_EVENT, handleBalanceUpdate);
+  }, [isPatient]);
 
   useEffect(() => {
     if (!isAuthenticated || !isProviderWalletUser) {
@@ -554,17 +547,21 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
     try {
       await startPatientWalletRecharge({
         amount,
-        paymentMethod: walletPaymentMethod,
         token,
-        patientName: user?.full_name,
-        patientEmail: (user as { email?: string | null } | null)?.email,
+        patientName: user?.full_name || user?.fullName || user?.name,
+        patientEmail:
+          (user as { email?: string | null; patient_email?: string | null } | null)?.email ||
+          (user as { email?: string | null; patient_email?: string | null } | null)?.patient_email,
         patientPhone:
-          (user as { phone?: string | null; mobile?: string | null } | null)
+          (user as { phone?: string | null; mobile?: string | null; contact?: string | null } | null)
             ?.phone ||
-          (user as { phone?: string | null; mobile?: string | null } | null)
-            ?.mobile,
+          (user as { phone?: string | null; mobile?: string | null; contact?: string | null } | null)
+            ?.mobile ||
+          (user as { phone?: string | null; mobile?: string | null; contact?: string | null } | null)
+            ?.contact,
         onSuccess: async ({ balance }) => {
           setWalletBalance(balance);
+          updatePatientWalletBalance(balance, token);
           setWalletAmountTouched(false);
           setIsWalletDialogOpen(false);
           toast({
@@ -651,7 +648,9 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
         throw new Error(result?.message || "Failed to create transfer request");
       }
 
-      setWalletBalance(Number(result?.data?.balance || 0));
+      const nextBalance = Number(result?.data?.balance || 0);
+      setWalletBalance(nextBalance);
+      updatePatientWalletBalance(nextBalance, token);
       resetWalletTransferForm();
       setWalletDialogMode("transfer");
       toast({
@@ -977,7 +976,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                 </div>
                 <DialogTitle className="text-xl font-bold">Recharge wallet</DialogTitle>
                 <DialogDescription className="mt-1">
-                  Choose an amount and your preferred payment method.
+                  Choose an amount, then continue to secure Razorpay checkout.
                 </DialogDescription>
               </DialogHeader>
 
@@ -1094,60 +1093,12 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                       </div>
                     </div>
 
-                    <fieldset className="space-y-2.5">
-                      <legend className="text-sm font-medium text-foreground">
-                        Payment method
-                      </legend>
-                      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
-                        {walletPaymentMethods.map(
-                          ({ value, label, description, icon: Icon }) => {
-                            const selected = walletPaymentMethod === value;
-                            return (
-                              <button
-                                key={value}
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => setWalletPaymentMethod(value)}
-                                className={`relative flex min-h-[74px] items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
-                                  selected
-                                    ? "border-teal-600 bg-teal-50 text-teal-950 ring-1 ring-teal-600 dark:bg-teal-950/35 dark:text-teal-50"
-                                    : "border-border bg-background text-foreground hover:border-teal-300 hover:bg-muted/40"
-                                }`}
-                              >
-                                <span
-                                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${
-                                    selected
-                                      ? "bg-teal-600 text-white"
-                                      : "bg-muted text-muted-foreground"
-                                  }`}
-                                >
-                                  <Icon className="h-4 w-4" />
-                                </span>
-                                <span className="min-w-0">
-                                  <span className="block text-sm font-semibold">
-                                    {label}
-                                  </span>
-                                  <span className="block text-xs text-muted-foreground">
-                                    {description}
-                                  </span>
-                                </span>
-                                {selected ? (
-                                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-teal-600 text-white">
-                                    <Check className="h-3 w-3" />
-                                  </span>
-                                ) : null}
-                              </button>
-                            );
-                          },
-                        )}
+                    <div className="rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50 to-cyan-50 p-4 dark:border-teal-900 dark:from-teal-950/40 dark:to-cyan-950/30">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-700 text-white"><ShieldCheck className="h-4 w-4" /></span>
+                        <div><p className="text-sm font-semibold text-foreground">Secure Razorpay checkout</p><p className="mt-1 text-xs leading-5 text-muted-foreground">UPI, cards, net banking and supported wallets will be available on the next screen.</p></div>
                       </div>
-                      <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
-                        <p>
-                          Razorpay securely processes the payment. Your wallet updates automatically after verification.
-                        </p>
-                      </div>
-                    </fieldset>
+                    </div>
 
                     <DialogFooter className="sticky bottom-0 -mx-4 border-t bg-background px-4 pb-1 pt-4 sm:-mx-6 sm:px-6 sm:justify-between">
                       <Button
@@ -1173,7 +1124,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
                         ) : (
                           <Plus className="mr-2 h-4 w-4" />
                         )}
-                        {isWalletRecharging ? "Recharging..." : "Add Money"}
+                        {isWalletRecharging ? "Opening Razorpay..." : "Continue to Razorpay"}
                       </Button>
                     </DialogFooter>
                   </form>
@@ -1487,7 +1438,7 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
         <div className="h-[67px] shrink-0 lg:h-[81px]" aria-hidden="true" />
 
         {/* Main Content */}
-        <main className="dashboard-main-container min-h-0 w-full max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 [container-type:inline-size] [scrollbar-gutter:stable] sm:p-4 lg:p-6">
+        <main className="dashboard-main-container min-h-0 w-full max-w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-auto p-3 [container-type:inline-size] [scrollbar-gutter:stable] sm:p-4 lg:p-6">
           {showBackToClinicManagement ? (
             <Button
               type="button"

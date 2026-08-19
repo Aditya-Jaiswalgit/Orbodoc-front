@@ -35,7 +35,7 @@ const getStartOfToday = () => {
 
 const parseAvailableDayTokens = (value: string | undefined) =>
   String(value || "")
-    .split(/[\s,\/\-]+/)
+    .split(/[\s,/-]+/)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
 
@@ -67,6 +67,8 @@ type AppointmentFieldsProps = {
   filteredDoctors: DoctorOption[];
   loadingDoctors: boolean;
   loadingSlots: boolean;
+  slotsError?: string;
+  onRetrySlots?: () => void;
   notes: string;
   selectedDate?: Date;
   selectedDoctor: string;
@@ -84,6 +86,8 @@ type AppointmentFieldsProps = {
   setSymptoms: (value: string) => void;
   slotLabelMap: Map<string, string>;
   symptoms: string;
+  hideDoctorSelector?: boolean;
+  compact?: boolean;
 };
 
 export function AppointmentFields(props: AppointmentFieldsProps) {
@@ -112,8 +116,11 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
   const invalidFieldClass = "border-red-500 focus-visible:ring-red-500";
 
   return (
-    <div className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2 [&>div]:min-w-0">
-      <div className="space-y-1.5">
+    <div className={cn(
+      "grid w-full grid-cols-1 gap-x-5 gap-y-4 [&>div]:min-w-0",
+      !props.compact && "md:grid-cols-2",
+    )}>
+      {!props.hideDoctorSelector ? <div className="space-y-1.5">
         <Label className="flex items-center gap-1.5 text-sm">
           <Stethoscope className="h-4 w-4" />
           Select Doctor <span className="text-destructive">*</span>
@@ -189,7 +196,7 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
             ) : null}
           </div>
         ) : null}
-      </div>
+      </div> : null}
 
       <div className="space-y-1.5">
         <Label className="flex items-center gap-1.5 text-sm">
@@ -283,15 +290,25 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
         {props.fieldErrors?.selectedTime ? (
           <p className="text-xs font-medium text-red-600">{props.fieldErrors.selectedTime}</p>
         ) : null}
+        {props.slotsError ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <span className="min-w-0">{props.slotsError}</span>
+            {props.onRetrySlots ? (
+              <button type="button" onClick={props.onRetrySlots} className="shrink-0 font-semibold text-amber-900 underline underline-offset-2">
+                Retry
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className={cn("space-y-1.5", !props.compact && "md:col-span-2")}>
         <Label className="text-sm">Symptoms</Label>
-        <Textarea rows={3} value={props.symptoms} onChange={(event) => props.setSymptoms(event.target.value)} placeholder="Enter symptoms" />
+        <Textarea rows={props.compact ? 2 : 3} value={props.symptoms} onChange={(event) => props.setSymptoms(event.target.value)} placeholder="Enter symptoms" />
       </div>
-      <div className="space-y-1.5 md:col-span-2">
+      <div className={cn("space-y-1.5", !props.compact && "md:col-span-2")}>
         <Label className="text-sm">Notes</Label>
-        <Textarea rows={3} value={props.notes} onChange={(event) => props.setNotes(event.target.value)} placeholder="Enter notes" />
+        <Textarea rows={props.compact ? 2 : 3} value={props.notes} onChange={(event) => props.setNotes(event.target.value)} placeholder="Enter notes" />
       </div>
     </div>
   );

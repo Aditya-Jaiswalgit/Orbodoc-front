@@ -163,7 +163,12 @@ export function AppointmentsPageContent() {
         ) : null}
 
         <Card>
-          <CardHeader><CardTitle>Filters</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Filters</CardTitle>
+            {page.dashboardFilterLabel ? (
+              <p className="text-sm font-medium text-primary">Applied from dashboard: {page.dashboardFilterLabel}</p>
+            ) : null}
+          </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

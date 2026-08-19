@@ -18,6 +18,8 @@ export interface SocketNotificationPayload {
   title?: string;
   not_cat_name?: string;
   message?: string;
+  entity_type?: string | null;
+  entity_id?: string | number | null;
   user_type?: "staff" | "patient";
   user_id?: string | number;
   created_at?: string;

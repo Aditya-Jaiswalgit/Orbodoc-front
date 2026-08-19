@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CalendarPlus, Edit, Eye, FileText, History, MoreVertical, Stethoscope } from "lucide-react";
 import type { PatientForTable } from "@/features/patient/types";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface PatientActionHandlers {
   onView: (patient: PatientForTable) => void;
@@ -32,28 +33,39 @@ const actions = [
   ["Medical History", History, "onMedicalHistory"],
 ] as const;
 
-export const PatientTableActions = ({ patient, ...handlers }: PatientTableActionsProps) => (
-  <DropdownMenu modal={false}>
-    <DropdownMenuTrigger asChild>
-      <Button variant="ghost" className="h-8 w-8 p-0">
-        <MoreVertical className="h-4 w-4" />
-      </Button>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="end">
-      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-      <DropdownMenuSeparator />
-      {actions.map(([label, Icon, handlerName]) => (
-        <DropdownMenuItem
-          key={label}
-          onSelect={(event) => {
-            event.preventDefault();
-            handlers[handlerName](patient);
-          }}
-        >
-          <Icon className="mr-2 h-4 w-4" />
-          {label}
-        </DropdownMenuItem>
-      ))}
-    </DropdownMenuContent>
-  </DropdownMenu>
-);
+export const PatientTableActions = ({ patient, ...handlers }: PatientTableActionsProps) => {
+  const { role } = useAuth();
+  const isPatient = String(role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_") === "patient";
+  const visibleActions = isPatient
+    ? actions.filter(([, , handlerName]) => handlerName !== "onBookAppointment")
+    : actions;
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-8 w-8 p-0">
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {visibleActions.map(([label, Icon, handlerName]) => (
+          <DropdownMenuItem
+            key={label}
+            onSelect={(event) => {
+              event.preventDefault();
+              handlers[handlerName](patient);
+            }}
+          >
+            <Icon className="mr-2 h-4 w-4" />
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};

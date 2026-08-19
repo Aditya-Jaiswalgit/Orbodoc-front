@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
 import { format } from "date-fns";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchAppointmentsList, fetchTodayAppointments } from "@/services/api/appointments/appointmentsPageService";
@@ -41,11 +41,18 @@ const formatApiTime = (time?: string | null) => {
 export function useAppointmentsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const dashboardDate = String(searchParams.get("date") || "").trim();
+  const dashboardDateFrom = String(searchParams.get("date_from") || "").trim();
+  const dashboardDateTo = String(searchParams.get("date_to") || "").trim();
+  const dashboardStatus = String(searchParams.get("status") || "all")
+    .trim()
+    .toLowerCase();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [todayAppointments, setTodayAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState(dashboardStatus || "all");
   const [selectedDoctor, setSelectedDoctor] = useState("all");
   const debouncedSearchQuery = useDebounce(searchQuery, 500);
 
@@ -119,6 +126,9 @@ export function useAppointmentsPage() {
         params.append("patient_id", patientId);
       }
       if (selectedStatus !== "all") params.append("status", selectedStatus);
+      if (dashboardDate) params.append("date", dashboardDate);
+      if (dashboardDateFrom) params.append("date_from", dashboardDateFrom);
+      if (dashboardDateTo) params.append("date_to", dashboardDateTo);
       if (debouncedSearchQuery.trim()) params.append("search", debouncedSearchQuery.trim());
       const listResult = await fetchAppointmentsList(params.toString(), token);
       const nextAppointments = extractRows(listResult).map(transformAppointment);
@@ -139,7 +149,11 @@ export function useAppointmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [clinicId, debouncedSearchQuery, isPatient, patientId, selectedStatus, shouldSendClinicFilter, currentRoleName]);
+  }, [clinicId, dashboardDate, dashboardDateFrom, dashboardDateTo, debouncedSearchQuery, isPatient, patientId, selectedStatus, shouldSendClinicFilter, currentRoleName]);
+
+  useEffect(() => {
+    setSelectedStatus(dashboardStatus || "all");
+  }, [dashboardStatus]);
 
   useEffect(() => {
     void fetchAppointments();
@@ -154,6 +168,11 @@ export function useAppointmentsPage() {
       ),
     [appointments, selectedDoctor, selectedStatus],
   );
+  const dashboardFilterLabel = dashboardDate
+    ? `Date: ${dashboardDate}`
+    : dashboardDateFrom || dashboardDateTo
+      ? `Date range: ${dashboardDateFrom || "Any"} to ${dashboardDateTo || "Upcoming"}`
+      : "";
 
   return {
     appointments: filteredAppointments,
@@ -168,6 +187,7 @@ export function useAppointmentsPage() {
     selectedDoctor,
     doctors,
     canManageAppointments,
+    dashboardFilterLabel,
     statusConfig,
     refreshAppointments: fetchAppointments,
     setSearchQuery,

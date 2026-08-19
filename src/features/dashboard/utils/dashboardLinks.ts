@@ -21,6 +21,20 @@ export const getUpcomingDateRange = () => {
   return { date_from: toLocalDateKey(tomorrow) };
 };
 
+export const getCurrentAndUpcomingDateRange = () => ({
+  date_from: toLocalDateKey(new Date()),
+});
+
+export const getRecentDateRange = (days = 30) => {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(end.getDate() - Math.max(0, days - 1));
+  return {
+    date_from: toLocalDateKey(start),
+    date_to: toLocalDateKey(end),
+  };
+};
+
 export const getWeekToDateRange = () => {
   const now = new Date();
   const start = new Date(now);

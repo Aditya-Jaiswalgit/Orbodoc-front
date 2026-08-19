@@ -114,10 +114,12 @@ export function ProfileSummaryCard(props: ProfileSummaryCardProps) {
                 Solo Doctor
               </p>
             )}
-            <p className="flex items-center justify-center gap-2 sm:justify-start">
-              <Calendar className="h-4 w-4" />
-              Joined {formatDate(profileData.created_at || profileData.last_login_at)}
-            </p>
+            {!props.isPatientRole ? (
+              <p className="flex items-center justify-center gap-2 sm:justify-start">
+                <Calendar className="h-4 w-4" />
+                Joined {formatDate(profileData.created_at || profileData.last_login_at)}
+              </p>
+            ) : null}
           </div>
           </div>
         </div>
@@ -176,7 +178,6 @@ export function ProfileSummaryCard(props: ProfileSummaryCardProps) {
                 <Detail icon={UserRound} label="Emergency Contact" value={profileData.emergency_contact_name || "Not provided"} />
                 <Detail icon={Phone} label="Emergency Phone" value={profileData.emergency_contact || "Not provided"} />
                 <Detail icon={ShieldCheck} label="Relation" value={profileData.emergency_relation || "Not provided"} />
-                {profileData.patient_master_id ? <Detail icon={Hash} label="Patient Master ID" value={profileData.patient_master_id} /> : null}
               </div>
             </>
           ) : null}
@@ -185,10 +186,14 @@ export function ProfileSummaryCard(props: ProfileSummaryCardProps) {
           <SectionTitle icon={ShieldCheck} title="Account Information" />
           <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 lg:grid-cols-4">
             <Detail icon={Building2} label="Clinic" value={profileData.clinic_name || "Not assigned"} />
-            <Detail icon={BadgeCheck} label="Verification" value={profileData.is_verified ? "Verified" : "Not verified"} />
             {typeof profileData.is_active === "boolean" ? <Detail icon={Activity} label="Account Status" value={profileData.is_active ? "Active" : "Inactive"} /> : null}
-            <Detail icon={Calendar} label="Joined On" value={formatFullDate(profileData.created_at)} />
-            <Detail icon={Clock} label="Last Login" value={profileData.last_login_at ? new Date(profileData.last_login_at).toLocaleString("en-IN") : "Not available"} />
+            {!props.isPatientRole ? (
+              <>
+                <Detail icon={BadgeCheck} label="Verification" value={profileData.is_verified ? "Verified" : "Not verified"} />
+                <Detail icon={Calendar} label="Joined On" value={formatFullDate(profileData.created_at)} />
+                <Detail icon={Clock} label="Last Login" value={profileData.last_login_at ? new Date(profileData.last_login_at).toLocaleString("en-IN") : "Not available"} />
+              </>
+            ) : null}
           </div>
       </CardContent>
     </Card>

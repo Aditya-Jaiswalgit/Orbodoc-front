@@ -19,6 +19,7 @@ interface RazorpayOptions {
   amount: number;
   currency: string;
   name?: string;
+  image?: string;
   description?: string;
   order_id?: string;
   handler?: (response: RazorpayHandlerResponse) => void | Promise<void>;
@@ -27,9 +28,10 @@ interface RazorpayOptions {
     email?: string;
     contact?: string;
   };
-  theme?: {
-    color?: string;
-    backdrop_color?: string;
+  readonly?: {
+    name?: boolean;
+    email?: boolean;
+    contact?: boolean;
   };
   config?: {
     display?: {
@@ -39,7 +41,16 @@ interface RazorpayOptions {
       };
     };
   };
+  theme?: {
+    color?: string;
+    backdrop_color?: string;
+  };
   modal?: {
+    animation?: boolean;
+    backdropclose?: boolean;
+    confirm_close?: boolean;
+    escape?: boolean;
+    handleback?: boolean;
     ondismiss?: () => void;
   };
 }
@@ -53,6 +64,20 @@ declare global {
     Razorpay: new (options: RazorpayOptions) => RazorpayInstance;
   }
 }
+
+const CHECKOUT_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#115e59"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs><rect width="256" height="256" rx="58" fill="url(#g)"/><circle cx="128" cy="128" r="77" fill="none" stroke="#fff" stroke-width="24"/><rect x="113" y="73" width="30" height="110" rx="10" fill="#fff"/><rect x="73" y="113" width="110" height="30" rx="10" fill="#fff"/></svg>`;
+
+const getCheckoutLogo = () =>
+  `data:image/svg+xml;base64,${window.btoa(CHECKOUT_LOGO_SVG)}`;
+
+const normalizeCheckoutContact = (value?: string | null) => {
+  const raw = String(value || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return undefined;
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
+  return raw.startsWith("+") ? raw : `+${digits}`;
+};
 
 export const loadRazorpayScript = () =>
   new Promise<void>((resolve, reject) => {
@@ -111,7 +136,6 @@ type StartWalletRechargeCheckoutParams = WalletRechargeCustomer & {
 
 const startWalletRechargeCheckout = async ({
   amount,
-  paymentMethod = "upi",
   patientName,
   patientEmail,
   patientPhone,
@@ -122,6 +146,7 @@ const startWalletRechargeCheckout = async ({
   identityPayload = {},
 }: StartWalletRechargeCheckoutParams) => {
   await loadRazorpayScript();
+  const checkoutLogo = getCheckoutLogo();
 
   const orderResponse = await fetch(createOrderUrl, {
     method: "POST",
@@ -137,6 +162,9 @@ const startWalletRechargeCheckout = async ({
   }
 
   const order = (orderResult?.data || {}) as RazorpayOrderResponse;
+  const checkoutName = String(patientName || "").trim() || "OrboDoc Patient";
+  const checkoutEmail = String(patientEmail || "").trim() || undefined;
+  const checkoutContact = normalizeCheckoutContact(patientPhone);
 
   await new Promise<void>((resolve, reject) => {
     const razorpay = new window.Razorpay({
@@ -144,24 +172,30 @@ const startWalletRechargeCheckout = async ({
       amount: order.amount,
       currency: order.currency || "INR",
       name: "OrboDoc",
-      description: "Patient wallet recharge",
+      image: checkoutLogo,
+      description: "Secure wallet recharge",
       order_id: order.order_id,
       prefill: {
-        name: patientName || undefined,
-        email: patientEmail || undefined,
-        contact: patientPhone || undefined,
+        name: checkoutName,
+        email: checkoutEmail,
+        contact: checkoutContact,
+      },
+      readonly: {
+        name: Boolean(checkoutName),
+        email: Boolean(checkoutEmail),
+        contact: Boolean(checkoutContact),
+      },
+      config: {
+        display: {
+          sequence: ["upi", "card", "netbanking", "wallet"],
+          preferences: {
+            show_default_blocks: true,
+          },
+        },
       },
       theme: {
         color: "#0f766e",
         backdrop_color: "#0f172a",
-      },
-      config: {
-        display: {
-          sequence: [paymentMethod],
-          preferences: {
-            show_default_blocks: false,
-          },
-        },
       },
       handler: async (response) => {
         try {
@@ -193,6 +227,11 @@ const startWalletRechargeCheckout = async ({
         }
       },
       modal: {
+        animation: true,
+        backdropclose: false,
+        confirm_close: true,
+        escape: true,
+        handleback: true,
         ondismiss: () => reject(new Error("Payment cancelled")),
       },
     });

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Bell, CheckCircle2, Loader2, Search, Trash2 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useObjectPermission } from "@/features/permissions/useObjectPermission";
@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fetchUserRoles, prettifyRoleName, type UserRoleRecord } from "@/features/admin/services/roleManagementApi";
+import { getNotificationDestination } from "@/features/admin/services/notificationNavigation";
 import {
   clearMyNotifications,
   fetchMyClinicOptions,
@@ -74,10 +75,12 @@ const getClinicFilterValue = (clinicId?: string | number | null, clinicName?: st
   String(clinicId ?? clinicName ?? "").trim();
 
 export default function AdminNotificationsPage() {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
+  const navigate = useNavigate();
   const notificationPermission = useObjectPermission("notifications");
   const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = role === "super_admin";
+  const currentUserId = user?.user_id ?? user?.userId ?? user?.id;
   const canManageNotificationAdmin = role === "super_admin" || role === "clinic_admin";
 
   const [loading, setLoading] = useState(true);
@@ -418,6 +421,17 @@ export default function AdminNotificationsPage() {
     }
   };
 
+  const handleNotificationOpen = async (item: NotificationInboxItem) => {
+    if (!boolFromApi(item.is_read) && notificationPermission.canEdit) {
+      try {
+        await markNotificationAsRead(item.not_rec_id);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Failed to mark notification");
+      }
+    }
+    navigate(getNotificationDestination(item, { role, currentUserId }));
+  };
+
   const handleMarkAllRead = async () => {
     try {
       setSaving(true);
@@ -598,11 +612,20 @@ export default function AdminNotificationsPage() {
                     return (
                       <article
                         key={`mobile-history-${item.not_rec_id}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => void handleNotificationOpen(item)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            void handleNotificationOpen(item);
+                          }
+                        }}
                         className={`rounded-xl border p-4 shadow-sm ${
                           read
                             ? "border-slate-200 bg-white"
                             : "border-cyan-200 bg-cyan-50/60"
-                        }`}
+                        } cursor-pointer transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -664,7 +687,19 @@ export default function AdminNotificationsPage() {
                       {filteredHistory.map((item) => {
                         const read = boolFromApi(item.is_read);
                         return (
-                          <TableRow key={item.not_rec_id}>
+                          <TableRow
+                            key={item.not_rec_id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => void handleNotificationOpen(item)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                void handleNotificationOpen(item);
+                              }
+                            }}
+                            className="cursor-pointer transition-colors hover:bg-teal-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500"
+                          >
                             <TableCell className="font-semibold">{item.not_cat_name || "-"}</TableCell>
                             <TableCell>{item.recipient_name || "-"}</TableCell>
                             <TableCell>

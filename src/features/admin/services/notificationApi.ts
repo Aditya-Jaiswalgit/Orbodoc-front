@@ -9,6 +9,8 @@ export interface NotificationInboxItem {
   not_id: number;
   title?: string;
   message: string;
+  entity_type?: string | null;
+  entity_id?: string | number | null;
   created_at?: string;
   sent_at?: string;
   not_cat_name?: string;

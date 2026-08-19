@@ -12,8 +12,18 @@ export class SignupApiError extends Error {
   }
 }
 
-export async function fetchStates() {
-  const response = await fetch(`${API_ROOT}/location/states`);
+export async function fetchCountries() {
+  const response = await fetch(`${API_ROOT}/location/countries`);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result?.message || "Failed to load countries");
+  return Array.isArray(result?.data) ? result.data : [];
+}
+
+export async function fetchStates(countryId?: string) {
+  const query = countryId
+    ? `?country_id=${encodeURIComponent(countryId)}`
+    : "";
+  const response = await fetch(`${API_ROOT}/location/states${query}`);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result?.message || "Failed to load states");
   return Array.isArray(result?.data) ? result.data : [];

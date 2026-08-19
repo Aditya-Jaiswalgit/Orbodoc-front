@@ -1,5 +1,11 @@
 export type AuthTab = "signup" | "staff" | "patient";
 
+export type Country = {
+  id: number | string;
+  country_code: string;
+  country_name: string;
+};
+
 export type IndiaState = {
   id: number;
   state_code: string;
