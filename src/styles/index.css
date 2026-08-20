@@ -492,6 +492,74 @@ section[id] {
   }
 }
 
+/* Landing page: compact desktop rhythm for common 14-inch laptop viewports. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .landing-motion-page .landing-header-shell {
+    gap: 0.75rem;
+    padding-inline: 1.75rem;
+  }
+
+  .landing-motion-page .landing-header-logo {
+    height: 4rem;
+  }
+
+  .landing-motion-page .landing-header-spacer {
+    height: 4.5rem;
+  }
+
+  .landing-motion-page .landing-desktop-nav button {
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .landing-motion-page .landing-desktop-actions {
+    gap: 0.5rem;
+  }
+
+  .landing-motion-page .landing-desktop-actions .landing-header-cta {
+    gap: 0.4rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 0.875rem;
+    font-size: 0.75rem;
+  }
+
+  .landing-motion-page .landing-hero-shell {
+    padding: 2.25rem 2.5rem 2.5rem;
+  }
+
+  .landing-motion-page .landing-hero-card-grid {
+    gap: 1rem;
+  }
+
+  .landing-motion-page .landing-hero-audience-card {
+    max-width: 20rem;
+    border-radius: 1.35rem;
+  }
+
+  .landing-motion-page .landing-hero-card-copy {
+    min-height: 7.75rem;
+    padding: 0.9rem;
+  }
+
+  .landing-motion-page .landing-hero-card-copy h2 {
+    font-size: 0.95rem;
+    line-height: 1.3rem;
+  }
+
+  .landing-motion-page .landing-hero-card-copy p {
+    margin-top: 0.4rem;
+    font-size: 0.7rem;
+    line-height: 1.05rem;
+  }
+
+  .landing-motion-page .landing-hero-bottom-cta {
+    margin-top: 1.25rem;
+    transform: scale(0.92);
+    transform-origin: top center;
+  }
+}
+
 /* Compact desktop mode for common 1280/1366/1440px laptops. */
 @media (min-width: 1024px) and (max-width: 1439px) {
   .dashboard-sidebar--expanded {

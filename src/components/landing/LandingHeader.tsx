@@ -195,7 +195,7 @@ function LandingMenuPill({
   return (
     <nav
       ref={containerRef}
-      className="relative hidden rounded-full bg-white p-1 shadow-[0_0_0_1px_rgba(0,0,0,0.06)] lg:flex"
+      className="landing-desktop-nav relative hidden rounded-full bg-white p-1 shadow-[0_0_0_1px_rgba(0,0,0,0.06)] xl:flex"
       onMouseLeave={() => {
         setHoveredTarget(null);
         setServicesOpen(false);
@@ -384,12 +384,12 @@ export function LandingHeader({
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-[60] border-b border-[#d7ebe7] bg-white/90 backdrop-blur-xl backdrop-saturate-150">
-        <div className="app-wide-container flex items-center justify-between gap-2 px-3 py-1 min-[375px]:px-4 sm:gap-3 sm:px-5 md:px-8 lg:px-10 2xl:px-12">
+        <div className="landing-header-shell app-wide-container flex items-center justify-between gap-2 px-3 py-1 min-[375px]:px-4 sm:gap-3 sm:px-5 md:px-8 lg:px-10 2xl:px-12">
           <button type="button" onClick={() => onScroll("home")} className="border-none bg-transparent p-0">
-            <img src="/orbodoc.png" alt="Orbodoc" className="h-12 w-auto object-contain min-[375px]:h-14 sm:h-16 lg:h-20" />
+            <img src="/orbodoc.png" alt="Orbodoc" className="landing-header-logo h-12 w-auto object-contain min-[375px]:h-14 sm:h-16 xl:h-20" />
           </button>
           <LandingMenuPill onScroll={onScroll} />
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="landing-desktop-actions hidden items-center gap-3 xl:flex">
             {!isAuthenticated && (
               <>
                 <div className="relative">
@@ -451,13 +451,13 @@ export function LandingHeader({
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-controls="landing-mobile-sidebar"
             aria-expanded={menuOpen}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-[#d7e8e5] bg-white text-[#17313a] shadow-sm sm:h-11 sm:w-11 lg:hidden"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-[#d7e8e5] bg-white text-[#17313a] shadow-sm sm:h-11 sm:w-11 xl:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
         </div>
       </header>
-      <div aria-hidden="true" className="h-[57px] min-[375px]:h-[65px] sm:h-[73px] lg:h-[89px]" />
+      <div aria-hidden="true" className="landing-header-spacer h-[57px] min-[375px]:h-[65px] sm:h-[73px] xl:h-[89px]" />
 
       <SidebarDrawer
         open={menuOpen}

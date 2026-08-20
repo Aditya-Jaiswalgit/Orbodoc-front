@@ -94,13 +94,13 @@ export function LandingHero() {
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-10 h-[34rem] w-[34rem] rounded-full bg-[#8bc9ed]/20 blur-[110px]" />
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-[42rem] -translate-x-1/2 rounded-full bg-white/80 blur-[90px]" />
 
-      <div className="app-wide-container relative px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 md:px-8 lg:px-10 lg:pb-12 lg:pt-12 2xl:px-12 2xl:pb-16 2xl:pt-14">
-        <div className="mx-auto grid max-w-[1520px] justify-items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:gap-6" aria-label="Who OrboDoc is built for">
+      <div className="landing-hero-shell app-wide-container relative px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 md:px-8 lg:px-10 lg:pb-12 lg:pt-12 2xl:px-12 2xl:pb-16 2xl:pt-14">
+        <div className="landing-hero-card-grid mx-auto grid max-w-[1520px] justify-items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5 2xl:gap-6" aria-label="Who OrboDoc is built for">
           {builtFor.map((feature) => {
             return (
               <article
                 key={feature.title}
-                className="group relative isolate w-full max-w-[360px] justify-self-center overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)] 2xl:max-w-none"
+                className="landing-hero-audience-card group relative isolate w-full max-w-[360px] justify-self-center overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)] 2xl:max-w-none"
               >
                 <div className="aspect-[5/7] overflow-hidden bg-[#e7f2f0]">
                   <img
@@ -110,7 +110,7 @@ export function LandingHero() {
                     className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                   />
                 </div>
-                <div className="min-h-[145px] border-t border-[#e4efed] bg-white p-4 sm:p-5">
+                <div className="landing-hero-card-copy min-h-[145px] border-t border-[#e4efed] bg-white p-4 sm:p-5">
                   <h2 className="text-lg font-extrabold leading-6 tracking-[-0.025em] text-[#14263b]">{feature.title}</h2>
                   <p className="mt-2 text-[13px] leading-5 text-[#65758a]">{feature.description}</p>
                 </div>
@@ -119,7 +119,7 @@ export function LandingHero() {
           })}
         </div>
 
-        <div className="relative mx-auto mt-7 flex max-w-3xl flex-col items-center justify-between gap-4 rounded-[26px] border border-white/80 bg-white/70 p-3 pl-4 text-center shadow-[0_16px_45px_-18px_rgba(15,80,75,0.3)] backdrop-blur-xl sm:flex-row sm:rounded-full sm:pl-3 sm:text-left">
+        <div className="landing-hero-bottom-cta relative mx-auto mt-7 flex max-w-3xl flex-col items-center justify-between gap-4 rounded-[26px] border border-white/80 bg-white/70 p-3 pl-4 text-center shadow-[0_16px_45px_-18px_rgba(15,80,75,0.3)] backdrop-blur-xl sm:flex-row sm:rounded-full sm:pl-3 sm:text-left">
           <div className="relative flex items-center gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#daf5ef] text-[#0f766e]">
               <Sparkles className="h-5 w-5" />
