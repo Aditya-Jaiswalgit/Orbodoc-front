@@ -114,6 +114,9 @@ export default function LabManagementPage() {
   const [searchParams] = useSearchParams();
   const dashboardLabStatus = String(searchParams.get("status") || "").trim();
   const dashboardClinicId = String(searchParams.get("clinic_id") || "").trim();
+  const dashboardDate = String(searchParams.get("date") || "").trim();
+  const dashboardDateFrom = String(searchParams.get("date_from") || "").trim();
+  const dashboardDateTo = String(searchParams.get("date_to") || "").trim();
   const labPermission = useObjectPermission("Lab Tests");
   const reportPermission = useObjectPermission("Lab Reports");
 
@@ -970,8 +973,30 @@ export default function LabManagementPage() {
           selectedClinicId,
           patientFilter.trim() || undefined,
           dashboardLabStatus || undefined,
+          { limit: 100, page: 1 },
         );
-        setTests(testsRes.data || []);
+        const testPageCount = Math.max(
+          1,
+          Math.ceil(Number(testsRes.total || 0) / Number(testsRes.limit || 100)),
+        );
+        const remainingTestPages =
+          testPageCount > 1
+            ? await Promise.all(
+                Array.from({ length: testPageCount - 1 }, (_, index) =>
+                  fetchLabTests(
+                    undefined,
+                    selectedClinicId,
+                    patientFilter.trim() || undefined,
+                    dashboardLabStatus || undefined,
+                    { limit: 100, page: index + 2 },
+                  ),
+                ),
+              )
+            : [];
+        setTests([
+          ...(testsRes.data || []),
+          ...remainingTestPages.flatMap((page) => page.data || []),
+        ]);
         const catalogRes = await fetchLabCatalog(selectedClinicId, {
           limit: 100,
           page: 1,
@@ -1866,8 +1891,24 @@ ${labReportPrintStyles}
   };
 
   const visibleClinicTests = useMemo(
-    () => tests.filter((test) => isTestAvailableInClinicInventory(test)),
-    [isTestAvailableInClinicInventory, tests],
+    () =>
+      tests.filter((test) => {
+        if (!isTestAvailableInClinicInventory(test)) return false;
+        const dateKey = String(
+          test.report_uploaded_at || test.updated_at || test.created_at || "",
+        ).slice(0, 10);
+        if (dashboardDate) return dateKey === dashboardDate;
+        if (dashboardDateFrom && dateKey < dashboardDateFrom) return false;
+        if (dashboardDateTo && dateKey > dashboardDateTo) return false;
+        return true;
+      }),
+    [
+      dashboardDate,
+      dashboardDateFrom,
+      dashboardDateTo,
+      isTestAvailableInClinicInventory,
+      tests,
+    ],
   );
 
   const activeTests = useMemo(
@@ -1941,16 +1982,14 @@ ${labReportPrintStyles}
     });
     return Array.from(groups.values()).map((g) => {
       const sortedTests = [...g.tests].sort((a, b) => b.id - a.id);
-      const reportReadyCount = sortedTests.filter((t) =>
-        reportByLabTestId.has(Number(t.id)),
-      ).length;
+      const reportReadyCount = sortedTests.filter(hasSavedReportForTest).length;
       return {
         ...g,
         tests: sortedTests,
         reportReadyCount,
       };
     });
-  }, [visibleClinicTests, reportByLabTestId]);
+  }, [visibleClinicTests, hasSavedReportForTest]);
   const testGroupPagination = useClientPagination(groupedTestsByPatient);
 
   return (
@@ -1962,7 +2001,7 @@ ${labReportPrintStyles}
               <TestTube className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Lab Management</h1>
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Lab Tests</h1>
               <p className="text-xs text-muted-foreground sm:text-sm">Manage clinic tests and diagnostic reports</p>
             </div>
           </div>

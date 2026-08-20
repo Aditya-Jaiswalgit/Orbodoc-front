@@ -38,7 +38,7 @@ export function SidebarBrand({
         )}
       >
         {clinicLogoPreviewUrl ? (
-          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white p-1 shadow-[0_8px_24px_-12px_rgba(45,212,191,0.75)]">
+          <div className="sidebar-brand-logo flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white p-1 shadow-[0_8px_24px_-12px_rgba(45,212,191,0.75)]">
             <img
               src={clinicLogoPreviewUrl}
               alt={clinicName}
@@ -47,7 +47,7 @@ export function SidebarBrand({
             />
           </div>
         ) : (
-          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white p-1.5 shadow-[0_8px_24px_-12px_rgba(45,212,191,0.75)]">
+          <div className="sidebar-brand-logo flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white p-1.5 shadow-[0_8px_24px_-12px_rgba(45,212,191,0.75)]">
             <img
               src="/orbodoc.png"
               alt="Orbodoc Logo"

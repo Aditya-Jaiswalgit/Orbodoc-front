@@ -715,19 +715,21 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
       <Sidebar />
 
       <div
-        className={`min-w-0 flex h-screen min-h-0 w-full max-w-full flex-col overflow-hidden transition-[margin,width] duration-200 ease-out supports-[height:100dvh]:h-dvh ${
+        className={`dashboard-shell-frame min-w-0 flex h-screen min-h-0 w-full max-w-full flex-col overflow-hidden transition-[margin,width] duration-200 ease-out supports-[height:100dvh]:h-dvh ${
           isSidebarOpen
-            ? "lg:ml-[280px] lg:w-[calc(100%_-_280px)]"
-            : "lg:ml-[88px] lg:w-[calc(100%_-_88px)]"
+            ? "dashboard-shell-frame--expanded lg:ml-[280px] lg:w-[calc(100%_-_280px)]"
+            : "dashboard-shell-frame--collapsed lg:ml-[88px] lg:w-[calc(100%_-_88px)]"
         }`}
       >
         {/* Top Header */}
         <header
-          className={`fixed right-0 top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md transition-[left] duration-200 ease-out ${
-            isSidebarOpen ? "left-0 lg:left-[280px]" : "left-0 lg:left-[88px]"
+          className={`dashboard-topbar fixed right-0 top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md transition-[left] duration-200 ease-out ${
+            isSidebarOpen
+              ? "dashboard-topbar--expanded left-0 lg:left-[280px]"
+              : "dashboard-topbar--collapsed left-0 lg:left-[88px]"
           }`}
         >
-          <div className="flex items-center justify-between px-4 lg:px-6 py-3 lg:py-4">
+          <div className="dashboard-topbar-inner flex items-center justify-between px-4 py-3 lg:px-6 lg:py-4">
             {/* Mobile Menu Button */}
             <Button
               variant="ghost"
@@ -1435,38 +1437,40 @@ function DashboardLayoutContent({ children }: DashboardLayoutProps) {
           </Dialog>
         )}
 
-        <div className="h-[67px] shrink-0 lg:h-[81px]" aria-hidden="true" />
+        <div className="dashboard-topbar-spacer h-[67px] shrink-0 lg:h-[81px]" aria-hidden="true" />
 
         {/* Main Content */}
         <main className="dashboard-main-container min-h-0 w-full max-w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-auto p-3 [container-type:inline-size] [scrollbar-gutter:stable] sm:p-4 lg:p-6">
-          {showBackToClinicManagement ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                navigate("/clinics", {
-                  state: navigationState?.clinicManagementFromDashboard
-                    ? { fromDashboard: true }
-                    : undefined,
-                })
-              }
-              className="dashboard-back-button mb-4 gap-2 rounded-full bg-background/90 shadow-sm backdrop-blur transition-all hover:-translate-x-1 hover:border-primary/30 hover:bg-primary/5 hover:text-primary hover:shadow-md"
-            >
-              <ArrowLeft className="dashboard-back-icon h-4 w-4" />
-              Back to Clinic Management
-            </Button>
-          ) : showBackToDashboard ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate("/dashboard")}
-              className="dashboard-back-button mb-4 gap-2 rounded-full bg-background/90 shadow-sm backdrop-blur transition-all hover:-translate-x-1 hover:border-primary/30 hover:bg-primary/5 hover:text-primary hover:shadow-md"
-            >
-              <ArrowLeft className="dashboard-back-icon h-4 w-4" />
-              Back to Dashboard
-            </Button>
-          ) : null}
-          <div className="min-w-0 max-w-full">{children}</div>
+          <div className="dashboard-content-shell">
+            {showBackToClinicManagement ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  navigate("/clinics", {
+                    state: navigationState?.clinicManagementFromDashboard
+                      ? { fromDashboard: true }
+                      : undefined,
+                  })
+                }
+                className="dashboard-back-button mb-4 gap-2 rounded-full bg-background/90 shadow-sm backdrop-blur transition-all hover:-translate-x-1 hover:border-primary/30 hover:bg-primary/5 hover:text-primary hover:shadow-md"
+              >
+                <ArrowLeft className="dashboard-back-icon h-4 w-4" />
+                Back to Clinic Management
+              </Button>
+            ) : showBackToDashboard ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("/dashboard")}
+                className="dashboard-back-button mb-4 gap-2 rounded-full bg-background/90 shadow-sm backdrop-blur transition-all hover:-translate-x-1 hover:border-primary/30 hover:bg-primary/5 hover:text-primary hover:shadow-md"
+              >
+                <ArrowLeft className="dashboard-back-icon h-4 w-4" />
+                Back to Dashboard
+              </Button>
+            ) : null}
+            <div className="min-w-0 max-w-full">{children}</div>
+          </div>
         </main>
       </div>
     </div>

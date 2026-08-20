@@ -24,7 +24,7 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="dashboard-page-stack space-y-6">
         <DashboardWelcomeHeader
           user={user}
           clinicId={dashboardClinic.clinicId}

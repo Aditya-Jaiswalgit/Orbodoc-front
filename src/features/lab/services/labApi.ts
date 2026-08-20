@@ -21,6 +21,7 @@ export interface LabTestRecord {
   expected_at: string | null;
   price: number;
   created_at: string;
+  updated_at?: string | null;
   report_ready?: number;
   report_uploaded_at?: string | null;
   patient_name?: string;
@@ -111,12 +112,15 @@ export function fetchLabTests(
   clinicId?: string | number,
   search?: string,
   status?: string,
+  options?: { limit?: number; page?: number },
 ) {
   const params = new URLSearchParams();
   if (patientId) params.set("patient_id", String(patientId));
   if (clinicId) params.set("clinic_id", String(clinicId));
   if (search) params.set("search", String(search));
   if (status) params.set("status", String(status));
+  if (options?.limit) params.set("limit", String(options.limit));
+  if (options?.page) params.set("page", String(options.page));
   const q = params.toString() ? `?${params.toString()}` : "";
   return apiRequest<PagedResponse<LabTestRecord>>(`/labs/tests${q}`);
 }

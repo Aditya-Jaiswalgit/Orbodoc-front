@@ -7,11 +7,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 
 type SearchableDatePickerProps = {
+  id?: string;
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
+  required?: boolean;
   className?: string;
   fromYear?: number;
   toYear?: number;
@@ -31,11 +33,13 @@ function toInputDate(date: Date) {
 }
 
 export function SearchableDatePicker({
+  id,
   value,
   onValueChange,
   placeholder = "Pick a date",
   disabled,
   invalid,
+  required,
   className,
   fromYear = new Date().getFullYear() - 100,
   toYear = new Date().getFullYear() + 10,
@@ -49,10 +53,12 @@ export function SearchableDatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           type="button"
           variant="outline"
           disabled={disabled}
           aria-invalid={invalid}
+          aria-required={required}
           className={cn(
             "h-10 w-full justify-start gap-2 px-3 text-left font-normal",
             !selectedDate && "text-muted-foreground",

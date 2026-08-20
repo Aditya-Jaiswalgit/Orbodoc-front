@@ -9,6 +9,7 @@ import {
 } from "@/utils/phoneValidation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { SearchableDatePicker } from "@/components/ui/searchable-date-picker";
 
 type LookupPayload = {
   full_name?: string;
@@ -340,11 +341,14 @@ export default function PatientLabTestBookingPage() {
 
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">Preferred Date</label>
-                    <input
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-slate-900 outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-                      type="date"
+                    <SearchableDatePicker
                       value={preferredDate}
-                      onChange={(event) => setPreferredDate(event.target.value)}
+                      onValueChange={setPreferredDate}
+                      placeholder="Select preferred date"
+                      fromYear={new Date().getFullYear()}
+                      toYear={new Date().getFullYear() + 5}
+                      minDate={new Date(new Date().setHours(0, 0, 0, 0))}
+                      className="h-12 rounded-2xl border-slate-200 bg-white px-4 text-slate-900 hover:bg-white focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
                     />
                   </div>
 

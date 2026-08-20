@@ -187,8 +187,10 @@ export function AppSidebar() {
       </SidebarDrawer>
 
       <aside
-        className={`app-modern-sidebar fixed left-0 top-0 z-30 hidden h-screen flex-col border-r transition-[width] duration-300 ease-in-out lg:flex ${
-          isSidebarOpen ? "w-[280px]" : "w-[88px]"
+        className={`app-modern-sidebar dashboard-sidebar fixed left-0 top-0 z-30 hidden h-screen flex-col border-r transition-[width] duration-300 ease-in-out lg:flex ${
+          isSidebarOpen
+            ? "dashboard-sidebar--expanded w-[280px]"
+            : "dashboard-sidebar--collapsed w-[88px]"
         } ${isSidebarOpen ? "" : "app-modern-sidebar--collapsed"}`}
       >
         <SidebarContent

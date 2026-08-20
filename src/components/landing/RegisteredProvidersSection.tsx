@@ -339,7 +339,7 @@ export function RegisteredProvidersSection() {
       aria-labelledby="registered-providers-title"
       className="overflow-hidden bg-[#f4fbfa] px-4 py-12 sm:px-5 sm:py-16 md:px-8 lg:px-10 lg:py-20"
     >
-      <div className="mx-auto max-w-7xl">
+      <div className="app-wide-container">
         <div className="mx-auto max-w-3xl text-center">
           <div className="text-xs font-bold uppercase tracking-[0.16em] text-[#0f766e] sm:text-sm">
             Growing care network

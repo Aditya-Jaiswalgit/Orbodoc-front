@@ -94,13 +94,13 @@ export function LandingHero() {
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-10 h-[34rem] w-[34rem] rounded-full bg-[#8bc9ed]/20 blur-[110px]" />
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-[42rem] -translate-x-1/2 rounded-full bg-white/80 blur-[90px]" />
 
-      <div className="relative mx-auto max-w-[1420px] px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 md:px-8 lg:px-10 lg:pb-12 lg:pt-12">
-        <div className="mx-auto grid max-w-[1240px] justify-items-center gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5" aria-label="Who OrboDoc is built for">
+      <div className="app-wide-container relative px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 md:px-8 lg:px-10 lg:pb-12 lg:pt-12 2xl:px-12 2xl:pb-16 2xl:pt-14">
+        <div className="mx-auto grid max-w-[1520px] justify-items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:gap-6" aria-label="Who OrboDoc is built for">
           {builtFor.map((feature) => {
             return (
               <article
                 key={feature.title}
-                className="group relative isolate w-full max-w-[290px] overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)]"
+                className="group relative isolate w-full max-w-[360px] justify-self-center overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)] 2xl:max-w-none"
               >
                 <div className="aspect-[5/7] overflow-hidden bg-[#e7f2f0]">
                   <img
@@ -141,7 +141,7 @@ export function LandingHero() {
 export function LandingFeatures() {
   return (
     <section id="features" className="px-4 py-14 sm:px-5 sm:py-20 md:px-8 lg:px-10">
-      <div className="mx-auto max-w-7xl">
+      <div className="app-wide-container">
         <div className="mx-auto max-w-3xl text-center">
           <div className="text-xs font-bold uppercase text-[#0f766e] sm:text-sm">Key Features</div>
           <h2 className="mt-4 text-[clamp(1.75rem,7vw,3rem)] font-extrabold leading-tight text-[#0f172a]">One smart healthcare system for your complete care journey</h2>
@@ -909,7 +909,7 @@ export function LandingSymptomSearch() {
 
   return (
     <section id="symptom-search" className="px-4 py-8 sm:px-5 sm:py-10 md:px-8 md:py-12 lg:px-10">
-      <div className="mx-auto max-w-7xl">
+      <div className="app-wide-container">
         <div id="symptom-search" className="relative isolate overflow-hidden rounded-[28px] border border-[#cfe8e2] bg-[#f4fbfa] p-4 shadow-[0_24px_70px_rgba(15,118,110,0.08)] sm:p-6 lg:p-8">
           <img
             src="/images/landing/lab-test-discovery.png"
@@ -1277,7 +1277,7 @@ export function LandingPricing({
 }) {
   return (
     <section id="pricing" className="landing-pricing-section px-4 py-14 sm:px-5 sm:py-20 md:px-8 lg:px-10">
-      <div className="relative mx-auto max-w-7xl">
+      <div className="app-wide-container relative">
         <div className="mx-auto max-w-3xl text-center"><div className="text-xs font-bold uppercase text-[#0f766e] sm:text-sm">Pricing</div><h2 className="mt-4 text-3xl font-extrabold text-[#0f172a] sm:text-4xl lg:text-5xl">Simple pricing for growing clinics and advanced teams</h2></div>
         <div className="mt-6 flex justify-center"><div className="landing-pricing-toggle inline-flex rounded-full border border-[#cde2de] bg-white p-1">{(["monthly","yearly"] as const).map((cycle) => <button key={cycle} type="button" onClick={() => onBillingCycleChange(cycle)} className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${billingCycle === cycle ? "bg-[#0f766e] text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)]" : "text-[#35505a]"}`}>{cycle === "monthly" ? "Monthly" : "Yearly"}</button>)}</div></div>
         <div ref={pricingScrollRef} onScroll={onScrollSync} className="landing-pricing-track mx-auto mt-8 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-6 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-[320px] sm:max-w-full sm:gap-5 sm:px-0 md:w-[660px] lg:w-[740px] xl:w-[1120px]">
@@ -1473,7 +1473,7 @@ export function LandingVideo({
 
   return (
     <section id="video-consultation" className="px-4 py-14 sm:px-5 sm:py-16 md:px-8 md:py-20 lg:px-10">
-      <div className="mx-auto max-w-7xl rounded-[34px] border border-[#cbe3de] bg-[linear-gradient(140deg,#0a6a62_0%,#0f766e_48%,#0f5f70_100%)] p-4 text-white sm:p-6 lg:p-8">
+      <div className="app-wide-container rounded-[34px] border border-[#cbe3de] bg-[linear-gradient(140deg,#0a6a62_0%,#0f766e_48%,#0f5f70_100%)] p-4 text-white sm:p-6 lg:p-8 2xl:p-10">
         <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
           <div><div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-bold uppercase"><Video className="h-4 w-4" /> Video Consultation</div><h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">Book your first consultation</h2><p className="mt-4 max-w-2xl text-sm leading-7 text-white/85 sm:text-base sm:leading-8">Connect patients with the right doctor through a simple booking experience designed for quick verification, accurate patient matching, and smooth appointment scheduling.</p></div>
           <div className="rounded-[26px] border border-white/20 bg-white/10 p-4 sm:p-6">
@@ -1689,7 +1689,7 @@ export function LandingContact() {
 
   return (
     <section id="contact" className="scroll-mt-24 bg-[#f2faf8] px-4 py-16 sm:px-5 sm:py-20 md:px-8 lg:px-10">
-      <div className="mx-auto grid max-w-7xl overflow-hidden rounded-[28px] border border-[#cfe5e1] bg-white shadow-[0_24px_70px_-35px_rgba(15,118,110,0.35)] lg:grid-cols-[0.85fr_1.15fr] lg:rounded-[36px]">
+      <div className="app-wide-container grid overflow-hidden rounded-[28px] border border-[#cfe5e1] bg-white shadow-[0_24px_70px_-35px_rgba(15,118,110,0.35)] lg:grid-cols-[0.85fr_1.15fr] lg:rounded-[36px]">
         <div className="relative overflow-hidden bg-[#083f43] p-7 text-white sm:p-10 lg:p-12">
           <img
             src="/images/landing/contact-support-specialist.png"
@@ -1776,7 +1776,7 @@ export function LandingFooter({ year, showScrollTop, onScrollTop, onScroll }: { 
         <div aria-hidden="true" className="footer-floating-blob footer-floating-blob--one pointer-events-none absolute -left-24 top-28 h-72 w-72 rounded-full bg-[#0f766e]/25 blur-3xl" />
         <div aria-hidden="true" className="footer-floating-blob footer-floating-blob--two pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-7xl gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="app-wide-container relative grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div className="grid max-w-md grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 sm:block">
             <div className="footer-logo-orbit relative inline-flex p-1 sm:p-3">
               <span aria-hidden="true" className="footer-orbit-dot" />
@@ -1821,7 +1821,7 @@ export function LandingFooter({ year, showScrollTop, onScrollTop, onScroll }: { 
           </div>
         </div>
 
-        <div className="relative mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 pt-6 text-center text-xs text-white/50 sm:flex-row sm:text-left">
+        <div className="app-wide-container relative flex flex-col items-center justify-between gap-3 pt-6 text-center text-xs text-white/50 sm:flex-row sm:text-left">
           <div>&copy; {year} <span className="font-bold text-white/85">OrboDoc</span>. All rights reserved.</div>
           <div className="inline-flex items-center gap-2"><Stethoscope className="h-4 w-4 text-[#45d8c1]" /> Built for modern healthcare operations</div>
         </div>

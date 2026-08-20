@@ -39,7 +39,7 @@ export default function FeatureDetailPage() {
           <div aria-hidden="true" className="absolute -left-24 -top-28 h-80 w-80 rounded-full bg-[#5eead4]/20 blur-3xl" />
           <div aria-hidden="true" className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#7dd3fc]/20 blur-3xl" />
 
-          <div className="relative mx-auto max-w-7xl">
+          <div className="app-wide-container relative">
             <Link
               to="/features"
               className="inline-flex items-center gap-2 text-sm font-bold text-[#0f766e] transition hover:-translate-x-1 hover:text-[#0b5f59]"
@@ -93,7 +93,7 @@ export default function FeatureDetailPage() {
         </section>
 
         <section className="px-4 py-14 sm:px-6 sm:py-20 lg:px-10">
-          <div className="mx-auto max-w-7xl">
+          <div className="app-wide-container">
             <div className="mx-auto max-w-3xl text-center">
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#0f766e]">Designed for daily work</p>
               <h2 className="mt-4 text-3xl font-black tracking-[-0.035em] text-[#10263c] sm:text-4xl">Simple for teams. Connected for care.</h2>
@@ -112,7 +112,7 @@ export default function FeatureDetailPage() {
         </section>
 
         <section className="bg-[#f4fbfa] px-4 py-14 sm:px-6 sm:py-16 lg:px-10">
-          <div className="mx-auto max-w-7xl">
+          <div className="app-wide-container">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#0f766e]">Explore more</p>

@@ -470,6 +470,159 @@ section[id] {
   min-width: 0;
 }
 
+/* Shared fluid shells keep wide displays useful without letting content
+ * become difficult to scan on ultra-wide monitors. */
+.app-wide-container,
+.dashboard-content-shell {
+  width: 100%;
+  max-width: 100rem;
+  margin-inline: auto;
+}
+
+.app-wide-container,
+.app-wide-container > *,
+.dashboard-content-shell,
+.dashboard-content-shell > * {
+  min-width: 0;
+}
+
+@media (min-width: 1536px) {
+  .dashboard-main-container {
+    padding: 2rem;
+  }
+}
+
+/* Compact desktop mode for common 1280/1366/1440px laptops. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .dashboard-sidebar--expanded {
+    width: 15.5rem !important;
+  }
+
+  .dashboard-sidebar--collapsed {
+    width: 4.5rem !important;
+  }
+
+  .dashboard-shell-frame--expanded {
+    width: calc(100% - 15.5rem) !important;
+    margin-left: 15.5rem !important;
+  }
+
+  .dashboard-shell-frame--collapsed {
+    width: calc(100% - 4.5rem) !important;
+    margin-left: 4.5rem !important;
+  }
+
+  .dashboard-topbar--expanded {
+    left: 15.5rem !important;
+  }
+
+  .dashboard-topbar--collapsed {
+    left: 4.5rem !important;
+  }
+
+  .dashboard-topbar-inner {
+    padding: 0.65rem 1rem;
+  }
+
+  .dashboard-topbar-spacer {
+    height: 4rem !important;
+  }
+
+  .dashboard-main-container {
+    padding: 1rem;
+  }
+
+  .dashboard-page-stack > :not([hidden]) ~ :not([hidden]),
+  .role-dashboard-responsive > div > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+  }
+
+  .dashboard-welcome-responsive {
+    gap: 1rem;
+  }
+
+  .dashboard-clinic-brand-row {
+    margin-bottom: 0.5rem;
+  }
+
+  .dashboard-today-card {
+    min-width: 14rem !important;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .dashboard-kpi-grid,
+  .dashboard-operation-grid {
+    gap: 0.75rem !important;
+  }
+
+  .dashboard-kpi-card {
+    padding: 1rem;
+  }
+
+  .dashboard-kpi-card .text-2xl,
+  .dashboard-kpi-card .sm\:text-3xl {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .role-dashboard-responsive .card-elevated {
+    padding: 1rem;
+  }
+
+  .dashboard-operation-tile {
+    padding: 0.75rem;
+  }
+
+  .app-modern-sidebar .sidebar-brand {
+    padding: 0.75rem;
+  }
+
+  .app-modern-sidebar .sidebar-brand-logo {
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 0.75rem;
+  }
+
+  .app-modern-sidebar .sidebar-sections {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .app-modern-sidebar .sidebar-item {
+    min-height: 2.2rem;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.875rem;
+  }
+
+  .app-modern-sidebar .sidebar-footer {
+    padding: 0.6rem 0.75rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 799px) {
+  .app-modern-sidebar .sidebar-sections {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+
+  .app-modern-sidebar .sidebar-sections > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.55rem;
+  }
+
+  .app-modern-sidebar .sidebar-sections h2 {
+    padding-bottom: 0.35rem;
+  }
+
+  .app-modern-sidebar .sidebar-item {
+    min-height: 2rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+
+  .dashboard-kpi-card > span:last-child {
+    margin-top: 0.65rem;
+  }
+}
+
 .landing-motion-page section,
 .landing-motion-page footer,
 .landing-motion-page article,

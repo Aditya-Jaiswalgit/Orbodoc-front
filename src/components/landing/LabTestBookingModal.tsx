@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SearchableDatePicker } from "@/components/ui/searchable-date-picker";
 import { SearchableTimeSelect } from "@/components/ui/searchable-time-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { IndiaCity, IndiaState } from "@/types/auth/signup";
@@ -315,12 +316,15 @@ export function LabTestBookingModal({
                   <Label htmlFor="lab-booking-preferred-date" className="text-sm font-semibold text-[#334b55]">
                     Preferred Date {requiredMark}
                   </Label>
-                  <Input
+                  <SearchableDatePicker
                     id="lab-booking-preferred-date"
-                    type="date"
                     value={form.preferredDate}
-                    onChange={(event) => onFormChange("preferredDate", event.target.value)}
-                    aria-invalid={submitAttempted && !form.preferredDate}
+                    onValueChange={(value) => onFormChange("preferredDate", value)}
+                    placeholder="Select preferred date"
+                    fromYear={new Date().getFullYear()}
+                    toYear={new Date().getFullYear() + 5}
+                    minDate={new Date(new Date().setHours(0, 0, 0, 0))}
+                    invalid={submitAttempted && !form.preferredDate}
                     required
                     className="h-12 rounded-xl border-[#dbe8e5]"
                   />

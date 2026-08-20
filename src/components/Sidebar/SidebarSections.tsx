@@ -22,7 +22,7 @@ export function SidebarSections({
   toggleGroup,
 }: SidebarSectionsProps) {
   return (
-    <div className="space-y-3 py-3 pl-3 pr-5">
+    <div className="sidebar-sections space-y-3 py-3 pl-3 pr-5">
       {sections.map((section) => (
         <section key={section.id} aria-label={`${section.label} navigation`}>
           {!collapsed ? (
