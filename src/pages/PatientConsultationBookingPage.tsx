@@ -277,12 +277,6 @@ export default function PatientConsultationBookingPage() {
         while (hasMore) {
           const response = await fetch(
             `${API_ROOT}/public/providers?category=clinic&limit=100&offset=${offset}`,
-            {
-              cache: "no-store",
-              headers: {
-                "Cache-Control": "no-cache",
-              },
-            },
           );
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result?.success) {
