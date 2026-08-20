@@ -130,11 +130,11 @@ function ClinicProviderCard({ provider }: { provider: PublicProvider }) {
 
   return (
     <article
-      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#cde4df] bg-white shadow-[0_18px_45px_-26px_rgba(15,73,68,0.34)] max-[374px]:px-0 sm:rounded-[24px] ${
-        doctors.length > 0 ? "h-[340px] sm:h-[360px]" : "h-[190px] sm:h-[200px]"
+      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-[#cde4df] bg-white shadow-[0_18px_45px_-26px_rgba(15,73,68,0.34)] max-[374px]:px-0 sm:rounded-[22px] ${
+        doctors.length > 0 ? "h-[310px] sm:h-[320px]" : "h-[170px] sm:h-[180px]"
       }`}
     >
-      <div className="relative isolate min-h-[116px] shrink-0 overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#11877d] to-[#164e63] p-4 text-white">
+      <div className="relative isolate min-h-[102px] shrink-0 overflow-hidden bg-gradient-to-br from-[#0f766e] via-[#11877d] to-[#164e63] p-3.5 text-white">
         <div aria-hidden="true" className="absolute -right-10 -top-12 h-40 w-40 rounded-full border-[28px] border-white/10" />
         <div aria-hidden="true" className="absolute -bottom-20 right-20 h-36 w-36 rounded-full bg-[#5eead4]/15 blur-2xl" />
         <div className="relative flex items-start gap-3">
@@ -169,8 +169,8 @@ function ClinicProviderCard({ provider }: { provider: PublicProvider }) {
       </div>
 
       {doctors.length > 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col p-4">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-h-0 flex-1 flex-col p-3.5">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#0f766e]">Care team</p>
               <p className="mt-0.5 text-xs text-[#65758a]">Doctors available at this clinic</p>
@@ -184,7 +184,7 @@ function ClinicProviderCard({ provider }: { provider: PublicProvider }) {
             {doctors.map((doctor, index) => (
               <div
                 key={`${doctor.name}-${index}`}
-                className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#dcebe8] bg-[#f7fbfa] p-2.5 transition duration-300 hover:border-[#9dd6cc] hover:bg-white hover:shadow-[0_10px_22px_-18px_rgba(15,118,110,0.45)]"
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-[#dcebe8] bg-[#f7fbfa] p-2 transition duration-300 hover:border-[#9dd6cc] hover:bg-white hover:shadow-[0_10px_22px_-18px_rgba(15,118,110,0.45)]"
               >
                 <ProviderImage
                   imageUrl={doctor.image_url}
@@ -216,7 +216,7 @@ function StandardProviderCard({ provider }: { provider: PublicProvider }) {
   const isLab = provider.type === "lab";
 
   return (
-    <article className="group relative flex h-[190px] w-full min-w-0 flex-col self-start overflow-hidden rounded-[20px] border border-[#d4e7e3] bg-white p-4 shadow-[0_18px_45px_-28px_rgba(15,73,68,0.32)] transition duration-300 hover:-translate-y-1 hover:border-[#9fd5cb] hover:shadow-[0_24px_55px_-28px_rgba(15,118,110,0.4)] sm:h-[200px] sm:rounded-[22px]">
+    <article className="group relative flex h-[170px] w-full min-w-0 flex-col self-start overflow-hidden rounded-[18px] border border-[#d4e7e3] bg-white p-3.5 shadow-[0_18px_45px_-28px_rgba(15,73,68,0.32)] transition duration-300 hover:-translate-y-1 hover:border-[#9fd5cb] hover:shadow-[0_24px_55px_-28px_rgba(15,118,110,0.4)] sm:h-[180px] sm:rounded-[20px]">
       <div aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${isLab ? "bg-gradient-to-r from-[#0891b2] to-[#2dd4bf]" : "bg-gradient-to-r from-[#0f766e] to-[#5eead4]"}`} />
       <div className="flex items-start gap-4">
         <ProviderImage
@@ -337,9 +337,9 @@ export function RegisteredProvidersSection() {
     <section
       id="registered-providers"
       aria-labelledby="registered-providers-title"
-      className="overflow-hidden bg-[#f4fbfa] px-4 py-12 sm:px-5 sm:py-16 md:px-8 lg:px-10 lg:py-20"
+      className="overflow-hidden bg-[#f4fbfa] py-10 sm:py-12 lg:py-14"
     >
-      <div className="app-wide-container">
+      <div className="landing-page-gutter app-wide-container">
         <div className="mx-auto max-w-3xl text-center">
           <div className="text-xs font-bold uppercase tracking-[0.16em] text-[#0f766e] sm:text-sm">
             Growing care network
@@ -424,7 +424,7 @@ export function RegisteredProvidersSection() {
               </div>
             ) : (
               <div
-                className={`grid w-full grid-cols-1 items-start gap-4 pb-5 sm:gap-4 lg:gap-5 ${
+                className={`mx-auto grid w-full max-w-[1320px] grid-cols-1 items-start gap-4 pb-5 sm:gap-4 lg:gap-4 ${
                   activeCategory === "clinic"
                     ? "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
                     : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"

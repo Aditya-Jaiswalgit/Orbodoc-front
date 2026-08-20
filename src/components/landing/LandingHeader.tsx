@@ -384,7 +384,7 @@ export function LandingHeader({
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-[60] border-b border-[#d7ebe7] bg-white/90 backdrop-blur-xl backdrop-saturate-150">
-        <div className="landing-header-shell app-wide-container flex items-center justify-between gap-2 px-3 py-1 min-[375px]:px-4 sm:gap-3 sm:px-5 md:px-8 lg:px-10 2xl:px-12">
+        <div className="landing-page-gutter landing-header-shell app-wide-container flex items-center justify-between gap-2 py-1 sm:gap-3">
           <button type="button" onClick={() => onScroll("home")} className="border-none bg-transparent p-0">
             <img src="/orbodoc.png" alt="Orbodoc" className="landing-header-logo h-12 w-auto object-contain min-[375px]:h-14 sm:h-16 xl:h-20" />
           </button>

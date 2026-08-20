@@ -94,15 +94,15 @@ export function LandingHero() {
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-10 h-[34rem] w-[34rem] rounded-full bg-[#8bc9ed]/20 blur-[110px]" />
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-[42rem] -translate-x-1/2 rounded-full bg-white/80 blur-[90px]" />
 
-      <div className="landing-hero-shell app-wide-container relative px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-10 md:px-8 lg:px-10 lg:pb-12 lg:pt-12 2xl:px-12 2xl:pb-16 2xl:pt-14">
-        <div className="landing-hero-card-grid mx-auto grid max-w-[1520px] justify-items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5 2xl:gap-6" aria-label="Who OrboDoc is built for">
+      <div className="landing-page-gutter landing-hero-shell app-wide-container relative pb-8 pt-8 sm:pb-10 sm:pt-10 lg:pb-12 lg:pt-12 2xl:pb-16 2xl:pt-14">
+        <div className="landing-hero-card-grid mx-auto grid max-w-[1400px] justify-items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4 xl:gap-5" aria-label="Who OrboDoc is built for">
           {builtFor.map((feature) => {
             return (
               <article
                 key={feature.title}
-                className="landing-hero-audience-card group relative isolate w-full max-w-[360px] justify-self-center overflow-hidden rounded-[26px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)] 2xl:max-w-none"
+                className="landing-hero-audience-card group relative isolate w-full max-w-[336px] justify-self-center overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_16px_38px_-18px_rgba(15,55,60,0.3)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_24px_50px_-20px_rgba(15,118,110,0.36)]"
               >
-                <div className="aspect-[5/7] overflow-hidden bg-[#e7f2f0]">
+                <div className="landing-hero-card-media aspect-[5/7] overflow-hidden bg-[#e7f2f0]">
                   <img
                     src={feature.image}
                     alt={feature.imageAlt}
@@ -1276,20 +1276,20 @@ export function LandingPricing({
   onDotClick: (index: number) => void;
 }) {
   return (
-    <section id="pricing" className="landing-pricing-section px-4 py-14 sm:px-5 sm:py-20 md:px-8 lg:px-10">
-      <div className="app-wide-container relative">
+    <section id="pricing" className="landing-pricing-section py-12 sm:py-14 lg:py-16">
+      <div className="landing-page-gutter app-wide-container relative">
         <div className="mx-auto max-w-3xl text-center"><div className="text-xs font-bold uppercase text-[#0f766e] sm:text-sm">Pricing</div><h2 className="mt-4 text-3xl font-extrabold text-[#0f172a] sm:text-4xl lg:text-5xl">Simple pricing for growing clinics and advanced teams</h2></div>
         <div className="mt-6 flex justify-center"><div className="landing-pricing-toggle inline-flex rounded-full border border-[#cde2de] bg-white p-1">{(["monthly","yearly"] as const).map((cycle) => <button key={cycle} type="button" onClick={() => onBillingCycleChange(cycle)} className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${billingCycle === cycle ? "bg-[#0f766e] text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)]" : "text-[#35505a]"}`}>{cycle === "monthly" ? "Monthly" : "Yearly"}</button>)}</div></div>
-        <div ref={pricingScrollRef} onScroll={onScrollSync} className="landing-pricing-track mx-auto mt-8 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-6 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-[320px] sm:max-w-full sm:gap-5 sm:px-0 md:w-[660px] lg:w-[740px] xl:w-[1120px]">
+        <div ref={pricingScrollRef} onScroll={onScrollSync} className="landing-pricing-track mx-auto mt-7 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-5 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-[320px] sm:max-w-full sm:gap-4 sm:px-0 md:w-[656px] lg:w-[696px] xl:w-[1056px]">
           {pricingCards.map((plan, index) => {
             const isHighlighted = index === 1 || plan.featured;
             return (
-              <article key={`${plan.name}-${index}`} style={{ "--pricing-delay": `${index * 90}ms` } as React.CSSProperties} className={`landing-pricing-card flex w-[calc(100vw-2.75rem)] min-w-[calc(100vw-2.75rem)] max-w-[calc(100vw-2.75rem)] flex-none snap-center flex-col rounded-[24px] border p-5 sm:w-[320px] sm:min-w-[320px] sm:max-w-[320px] sm:snap-start sm:rounded-[30px] sm:p-6 lg:w-[360px] lg:min-w-[360px] lg:max-w-[360px] ${isHighlighted ? "landing-pricing-card--featured border-[#0f766e] bg-[linear-gradient(180deg,#092332_0%,#0f766e_100%)] text-white" : "border-[#dbe8e6] bg-white text-[#0f172a]"}`}>
+              <article key={`${plan.name}-${index}`} style={{ "--pricing-delay": `${index * 90}ms` } as React.CSSProperties} className={`landing-pricing-card flex w-[calc(100vw-2.75rem)] min-w-[calc(100vw-2.75rem)] max-w-[calc(100vw-2.75rem)] flex-none snap-center flex-col rounded-[22px] border p-4 sm:w-[320px] sm:min-w-[320px] sm:max-w-[320px] sm:snap-start sm:rounded-[24px] sm:p-5 lg:w-[340px] lg:min-w-[340px] lg:max-w-[340px] ${isHighlighted ? "landing-pricing-card--featured border-[#0f766e] bg-[linear-gradient(180deg,#092332_0%,#0f766e_100%)] text-white" : "border-[#dbe8e6] bg-white text-[#0f172a]"}`}>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"><div className={`text-xs font-bold uppercase ${isHighlighted ? "text-white/75" : "text-[#67808b]"}`}>{plan.name}</div>{isHighlighted && <div className="w-fit rounded-full bg-white/14 px-2.5 py-1 text-[10px] font-bold uppercase">Most Popular</div>}</div>
                 <div className="mt-5 flex flex-col items-start gap-1 sm:flex-row sm:items-end sm:gap-2"><div className="text-3xl font-extrabold leading-none sm:text-4xl">{billingCycle === "yearly" ? plan.yearlyPrice : plan.monthlyPrice}</div><div className={`text-sm sm:pb-1 ${isHighlighted ? "text-white/75" : "text-[#6a8088]"}`}>{billingCycle === "yearly" ? plan.yearlyPeriod : plan.monthlyPeriod}</div></div>
-                <p className={`mt-4 text-sm leading-7 ${isHighlighted ? "text-white/80" : "text-[#556874]"}`}>{plan.summary}</p>
-                <div className="mt-6 grid flex-1 content-start gap-3">{plan.features.map((feature) => <div key={feature} className={`landing-pricing-feature flex items-start gap-3 rounded-xl border px-3.5 py-2.5 ${isHighlighted ? "border-white/10 bg-white/5" : "border-[#e7f0ef] bg-[#f8fcfb]"}`}><CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${isHighlighted ? "text-[#9ff7e8]" : "text-[#0f766e]"}`} /><span className="text-sm leading-6">{feature}</span></div>)}</div>
-                <button type="button" onClick={() => onChoosePlan(plan)} disabled={activatingPlanId === plan.planId} className={`landing-pricing-cta mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold ${isHighlighted ? "border border-white/20 bg-white text-[#0f766e]" : "bg-[#0f766e] text-white"}`}>{activatingPlanId === plan.planId ? "Activating..." : plan.isPaid ? "Choose Paid Plan" : "Choose Free Plan"} <ArrowRight className="h-4 w-4" /></button>
+                <p className={`mt-3 text-[13px] leading-6 ${isHighlighted ? "text-white/80" : "text-[#556874]"}`}>{plan.summary}</p>
+                <div className="mt-4 grid flex-1 content-start gap-2.5">{plan.features.map((feature) => <div key={feature} className={`landing-pricing-feature flex items-start gap-2.5 rounded-xl border px-3 py-2 ${isHighlighted ? "border-white/10 bg-white/5" : "border-[#e7f0ef] bg-[#f8fcfb]"}`}><CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${isHighlighted ? "text-[#9ff7e8]" : "text-[#0f766e]"}`} /><span className="text-[13px] leading-5">{feature}</span></div>)}</div>
+                <button type="button" onClick={() => onChoosePlan(plan)} disabled={activatingPlanId === plan.planId} className={`landing-pricing-cta mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${isHighlighted ? "border border-white/20 bg-white text-[#0f766e]" : "bg-[#0f766e] text-white"}`}>{activatingPlanId === plan.planId ? "Activating..." : plan.isPaid ? "Choose Paid Plan" : "Choose Free Plan"} <ArrowRight className="h-4 w-4" /></button>
               </article>
             );
           })}
@@ -1765,7 +1765,7 @@ export function LandingFooter({ year, showScrollTop, onScrollTop, onScroll }: { 
 
   return (
     <>
-      <footer className="relative overflow-hidden bg-[#071b25] px-4 pb-6 pt-24 text-white sm:px-5 sm:pt-28 md:px-8 lg:px-10">
+      <footer className="relative overflow-hidden bg-[#071b25] pb-6 pt-24 text-white sm:pt-28">
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 overflow-hidden sm:h-28">
           <svg viewBox="0 0 1440 150" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
             <path d="M0,52 C220,125 400,4 650,58 C910,114 1120,18 1440,62 L1440,0 L0,0 Z" fill="#dff5f1" />
@@ -1776,7 +1776,7 @@ export function LandingFooter({ year, showScrollTop, onScrollTop, onScroll }: { 
         <div aria-hidden="true" className="footer-floating-blob footer-floating-blob--one pointer-events-none absolute -left-24 top-28 h-72 w-72 rounded-full bg-[#0f766e]/25 blur-3xl" />
         <div aria-hidden="true" className="footer-floating-blob footer-floating-blob--two pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl" />
 
-        <div className="app-wide-container relative grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="landing-page-gutter app-wide-container relative grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div className="grid max-w-md grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 sm:block">
             <div className="footer-logo-orbit relative inline-flex p-1 sm:p-3">
               <span aria-hidden="true" className="footer-orbit-dot" />
@@ -1821,7 +1821,7 @@ export function LandingFooter({ year, showScrollTop, onScrollTop, onScroll }: { 
           </div>
         </div>
 
-        <div className="app-wide-container relative flex flex-col items-center justify-between gap-3 pt-6 text-center text-xs text-white/50 sm:flex-row sm:text-left">
+        <div className="landing-page-gutter app-wide-container relative flex flex-col items-center justify-between gap-3 pt-6 text-center text-xs text-white/50 sm:flex-row sm:text-left">
           <div>&copy; {year} <span className="font-bold text-white/85">OrboDoc</span>. All rights reserved.</div>
           <div className="inline-flex items-center gap-2"><Stethoscope className="h-4 w-4 text-[#45d8c1]" /> Built for modern healthcare operations</div>
         </div>
