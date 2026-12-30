@@ -1,6 +1,9 @@
+import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { SearchableDropdown } from "@/components/landing/doctorSearch";
-import { MapPin } from "lucide-react";
+import { Building2, MapPin } from "lucide-react";
+import { FACILITY_CATEGORIES } from "@/utils/facilityHelper";
+import { fetchFacilityCategories } from "@/services/api/auth/signupService";
 import { normalizePhoneInput } from "@/utils/phoneValidation";
 import type {
   IndiaCity,
@@ -61,6 +64,7 @@ function Field({
 export function RegistrationForm({
   error,
   isDoctor,
+  isHospital = false,
   isLoading,
   values,
   errors,
@@ -81,6 +85,7 @@ export function RegistrationForm({
 }: {
   error: string;
   isDoctor: boolean;
+  isHospital?: boolean;
   isLoading: boolean;
   values: RegistrationFormValues;
   errors: RegistrationErrors;
@@ -99,26 +104,47 @@ export function RegistrationForm({
   onCityChange: (value: string) => void;
   onSubmit: (event: React.FormEvent) => void;
 }) {
+  const [hospitalCategories, setHospitalCategories] = useState<string[]>([
+    ...FACILITY_CATEGORIES.hospital,
+  ]);
+
+  useEffect(() => {
+    if (!isHospital) return;
+    let active = true;
+    fetchFacilityCategories("hospital")
+      .then((rows) => {
+        if (!active) return;
+        const names = rows
+          .map((item: { name?: string }) => String(item?.name || "").trim())
+          .filter(Boolean);
+        if (names.length > 0) setHospitalCategories(names);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isHospital]);
+
   return (
     <div className="solo-doctor-register-card rounded-[28px] border border-white/70 bg-white/95 p-4 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.25)] backdrop-blur-xl sm:p-5">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-          Register Your Clinic
+          {isHospital ? "Register Your Hospital" : "Register Your Clinic"}
         </h1>
         <p className="mt-1 text-sm leading-5 text-slate-600">
-          Complete the form below to set up your clinic account
+          {isHospital ? "Complete the form below to set up your hospital account" : "Complete the form below to set up your clinic account"}
         </p>
       </div>
 
       <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-3" noValidate>
         {error && <p className="rounded-lg bg-red-50 p-2 text-[12px] text-red-500">{error}</p>}
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-          <h3 className="mb-3 text-base font-semibold text-slate-900">Clinic Details</h3>
+          <h3 className="mb-3 text-base font-semibold text-slate-900">{isHospital ? "Hospital Details" : "Clinic Details"}</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
-            <Field label="Clinic Name *" value={values.clinic_name} onChange={(value) => onChange("clinic_name", value)} error={errors.clinic_name} placeholder="e.g., Arogya Health Clinic" required />
-            <Field label="Clinic Phone" value={values.clinic_phone} onChange={(value) => onChange("clinic_phone", value)} error={errors.clinic_phone} placeholder="e.g., 9876543210" type="tel" required />
-            <Field label="Clinic Email" value={values.clinic_email} onChange={(value) => onChange("clinic_email", value)} error={errors.clinic_email} placeholder="e.g., clinic@example.com" type="email" />
-            <Field label="Clinic Address" value={values.clinic_address} onChange={(value) => onChange("clinic_address", value)} placeholder="e.g., 2nd Floor, MG Road" />
+            <Field label={isHospital ? "Hospital Name *" : "Clinic Name *"} value={values.clinic_name} onChange={(value) => onChange("clinic_name", value)} error={errors.clinic_name} placeholder={isHospital ? "e.g., City Care Hospital" : "e.g., Arogya Health Clinic"} required />
+            <Field label={isHospital ? "Hospital Phone" : "Clinic Phone"} value={values.clinic_phone} onChange={(value) => onChange("clinic_phone", value)} error={errors.clinic_phone} placeholder="e.g., 9876543210" type="tel" required />
+            <Field label={isHospital ? "Hospital Email" : "Clinic Email"} value={values.clinic_email} onChange={(value) => onChange("clinic_email", value)} error={errors.clinic_email} placeholder={isHospital ? "e.g., info@hospital.com" : "e.g., clinic@example.com"} type="email" />
+            <Field label={isHospital ? "Hospital Address" : "Clinic Address"} value={values.clinic_address} onChange={(value) => onChange("clinic_address", value)} placeholder="e.g., 2nd Floor, MG Road" />
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">State</label>
               <SearchableDropdown
@@ -152,11 +178,38 @@ export function RegistrationForm({
           </div>
         </div>
 
+        {isHospital ? (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <h3 className="mb-3 text-base font-semibold text-slate-900">Hospital Registration Details</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">Category</label>
+                <SearchableDropdown
+                  value={values.facility_category || "General Hospital"}
+                  onChange={(value) => onChange("facility_category", value)}
+                  icon={Building2}
+                  placeholder="Select hospital category"
+                  searchPlaceholder="Search category..."
+                  options={hospitalCategories.map((cat) => ({
+                    value: cat,
+                    label: cat,
+                  }))}
+                />
+              </div>
+              <Field label="Registration No." value={values.registration_number || ""} onChange={(value) => onChange("registration_number", value)} placeholder="e.g., MP-HOS-001" />
+              <Field label="NABH / Accred. No." value={values.accreditation_number || ""} onChange={(value) => onChange("accreditation_number", value)} placeholder="Optional" />
+              <Field label="Total Beds" value={values.bed_capacity || ""} onChange={(value) => onChange("bed_capacity", value)} placeholder="e.g., 50" type="number" />
+            </div>
+          </div>
+        ) : null}
+
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-          <h3 className="mb-3 text-base font-semibold text-slate-900">Owner Details</h3>
+          <h3 className="mb-3 text-base font-semibold text-slate-900">
+            {isHospital ? "Hospital Admin / Authorized Officer Details" : "Owner Details"}
+          </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
-            <Field label="Full Name *" value={values.owner_name} onChange={(value) => onChange("owner_name", value)} error={errors.owner_name} placeholder="e.g., Dr. Rajesh Kumar" required />
-            <Field label="Email Address *" value={values.owner_email} onChange={(value) => onChange("owner_email", value)} error={errors.owner_email} placeholder="admin@yourclinic.com" type="email" required />
+            <Field label="Full Name *" value={values.owner_name} onChange={(value) => onChange("owner_name", value)} error={errors.owner_name} placeholder={isHospital ? "e.g., Dr. Rajesh Kumar (Admin / MS)" : "e.g., Dr. Rajesh Kumar"} required />
+            <Field label="Email Address *" value={values.owner_email} onChange={(value) => onChange("owner_email", value)} error={errors.owner_email} placeholder={isHospital ? "admin@yourhospital.com" : "admin@yourclinic.com"} type="email" required />
             <Field label="Phone Number" value={values.owner_phone} onChange={(value) => onChange("owner_phone", value)} error={errors.owner_phone} placeholder="e.g., 9876543210" type="tel" required />
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">Password <span className="text-red-500">*</span></label>
@@ -189,7 +242,7 @@ export function RegistrationForm({
         </div>
 
         <button type="submit" disabled={isLoading} className="mt-2 inline-flex min-w-[180px] self-start items-center justify-center rounded-xl bg-gradient-to-r from-[#059669] to-[#0d9488] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(5,150,105,0.3)] transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(5,150,105,0.4)] disabled:cursor-not-allowed disabled:opacity-70">
-          {isLoading ? "Registering..." : "Register Clinic"}
+          {isLoading ? "Registering..." : isHospital ? "Register Hospital" : "Register Clinic"}
         </button>
       </form>
     </div>

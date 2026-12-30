@@ -148,11 +148,15 @@ export async function apiRequest<T>(
             }
           }
         }
+        const cleanRaw =
+          raw && /<!doctype\s+html|<html[\s>]/i.test(raw)
+            ? ""
+            : raw;
         throw new Error(
           payload?.message ||
             payload?.error ||
-            raw ||
-            `Request failed (${response.status})`,
+            cleanRaw ||
+            `Request failed (${response.status}${response.statusText ? ` ${response.statusText}` : ""})`,
         );
       }
 

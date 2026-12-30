@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { format } from "date-fns";
+import { DoctorAppointmentCalendar } from "@/components/appointments/DoctorAppointmentCalendar";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/common/RefreshButton";
 import {
@@ -49,12 +51,19 @@ import {
   ChevronsRight,
   Columns3,
   Download,
+  FileText,
+  FileUp,
   FilterX,
+  LayoutGrid,
+  List,
   Mail,
   MessageCircle,
   MoreVertical,
   Printer,
   Receipt,
+  Share2,
+  Stethoscope,
+  Ticket,
   User,
   Video,
   X,
@@ -116,6 +125,8 @@ export function AppointmentsSection(props: any) {
   const {
     appointmentAccess,
     prescriptionAccess,
+    documentAccess,
+    referralAccess,
     clinicOptions,
     appointmentClinicFilter,
     setAppointmentClinicFilter,
@@ -148,6 +159,14 @@ export function AppointmentsSection(props: any) {
     downloadPrescriptionPDF,
     sharePrescriptionOnWhatsApp,
     sharePrescriptionByEmail,
+    openReferWithPrescription,
+    openAttachDocument,
+    openViewDocuments,
+    openReschedule,
+    handleCheckIn,
+    opdQueueAccess,
+    openConsultation,
+    opdConsultationAccess,
     pagination,
     pageSize,
     handlePageSizeChange,
@@ -156,6 +175,18 @@ export function AppointmentsSection(props: any) {
     startItem,
     endItem,
   } = props;
+
+  const canAttachDocument =
+    typeof openAttachDocument === "function" &&
+    (currentRole === "patient" || Boolean(documentAccess?.canAdd));
+  const canViewDocuments =
+    typeof openViewDocuments === "function" &&
+    (currentRole === "patient" || Boolean(documentAccess?.canView));
+  const canReferPrescription =
+    typeof openReferWithPrescription === "function" &&
+    currentRole !== "patient" &&
+    Boolean(referralAccess?.canAdd);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
 
   return (
     <>
@@ -201,6 +232,32 @@ export function AppointmentsSection(props: any) {
               </CardDescription>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-start">
+              <div className="inline-flex h-10 items-center rounded-lg border bg-muted/40 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className={`inline-flex h-full items-center gap-1.5 rounded-md px-3 text-xs font-medium transition ${
+                    viewMode === "list"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("calendar")}
+                  className={`inline-flex h-full items-center gap-1.5 rounded-md px-3 text-xs font-medium transition ${
+                    viewMode === "calendar"
+                      ? "bg-background text-teal-700 shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Calendar
+                </button>
+              </div>
               <RefreshButton onRefresh={fetchAppointments} loading={appointmentsLoading} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -332,6 +389,24 @@ export function AppointmentsSection(props: any) {
             </div>
           </div>
 
+          {viewMode === "calendar" ? (
+            <DoctorAppointmentCalendar
+              appointments={appointments}
+              doctors={doctors}
+              canCheckIn={currentRole !== "patient" && Boolean(opdQueueAccess?.canAdd)}
+              canReschedule={currentRole !== "patient" && Boolean(appointmentAccess?.canEdit)}
+              canConsult={currentRole !== "patient" && Boolean(opdConsultationAccess?.canView)}
+              canPrescribe={currentRole !== "patient" && Boolean(prescriptionAccess?.canAdd)}
+              onCheckIn={handleCheckIn}
+              onReschedule={openReschedule}
+              onOpenConsultation={openConsultation}
+              onOpenPrescription={(appt) => {
+                const existing = prescriptionByAppointment[String(appt.id)];
+                if (existing) fetchPrescriptionByAppointment(String(appt.id));
+                else openAddPrescription(String(appt.id));
+              }}
+            />
+          ) : (
           <div className="overflow-x-auto rounded-md border">
             <Table className="min-w-[900px]">
               <TableHeader>
@@ -455,7 +530,14 @@ export function AppointmentsSection(props: any) {
                                 <User className="h-4 w-4" />
                               </div>
                             )}
-                            <span>{cleanDisplayName(item.patient_name) || "-"}</span>
+                            <span>
+                              {cleanDisplayName(item.patient_name) || "-"}
+                              {opdQueueAccess?.canView && item.token_label ? (
+                                <span className="ml-2 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  {item.token_label}
+                                </span>
+                              ) : null}
+                            </span>
                           </div>
                         </TableCell>
                       ) : null}
@@ -563,6 +645,43 @@ export function AppointmentsSection(props: any) {
                                     Mark Completed
                                   </DropdownMenuItem>
                                 ) : null}
+                                {!isCancelledAppointment &&
+                                !isCompletedAppointment &&
+                                currentRole !== "patient" &&
+                                opdQueueAccess?.canAdd &&
+                                typeof handleCheckIn === "function" &&
+                                !item.token_label ? (
+                                  <DropdownMenuItem
+                                    onClick={() => handleCheckIn(item)}
+                                  >
+                                    <Ticket className="mr-2 h-4 w-4 text-sky-600" />
+                                    Check In (Token)
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {!isCancelledAppointment &&
+                                currentRole !== "patient" &&
+                                opdConsultationAccess?.canView &&
+                                typeof openConsultation === "function" ? (
+                                  <DropdownMenuItem
+                                    onClick={() => openConsultation(item)}
+                                  >
+                                    <Stethoscope className="mr-2 h-4 w-4 text-teal-600" />
+                                    {isCompletedAppointment
+                                      ? "View Consultation & Vitals"
+                                      : "Consultation / Vitals"}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {!isCancelledAppointment &&
+                                !isCompletedAppointment &&
+                                appointmentAccess.canEdit &&
+                                typeof openReschedule === "function" ? (
+                                  <DropdownMenuItem
+                                    onClick={() => openReschedule(item)}
+                                  >
+                                    <CalendarDays className="mr-2 h-4 w-4 text-teal-600" />
+                                    Reschedule
+                                  </DropdownMenuItem>
+                                ) : null}
                                 {appointmentAccess.canDelete &&
                                 !isCancelledAppointment &&
                                 !isCompletedAppointment ? (
@@ -579,6 +698,37 @@ export function AppointmentsSection(props: any) {
                                   >
                                     <Video className="mr-2 h-4 w-4" />
                                     Call
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canAttachDocument ? (
+                                  <DropdownMenuItem
+                                    onClick={() => openAttachDocument(item)}
+                                  >
+                                    <FileUp className="mr-2 h-4 w-4 text-amber-600" />
+                                    Attach Document / Paper Rx
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canViewDocuments ? (
+                                  <DropdownMenuItem
+                                    onClick={() => openViewDocuments(item)}
+                                  >
+                                    <FileText className="mr-2 h-4 w-4 text-teal-600" />
+                                    View Documents
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canReferPrescription ? (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      openReferWithPrescription(
+                                        prescriptionId || "",
+                                        item,
+                                      )
+                                    }
+                                  >
+                                    <Share2 className="mr-2 h-4 w-4 text-teal-600" />
+                                    {hasPrescription
+                                      ? "Refer / Share Prescription"
+                                      : "Refer Patient"}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {(prescriptionAccess.canAdd ||
@@ -629,9 +779,9 @@ export function AppointmentsSection(props: any) {
                                           <Download className="mr-2 h-4 w-4" />
                                           Download PDF
                                         </DropdownMenuItem>
-                                      </>
+                              </>
                                     ) : null}
-                                  </>
+                              </>
                                 ) : null}
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -706,8 +856,10 @@ export function AppointmentsSection(props: any) {
               </TableBody>
             </Table>
           </div>
+          )}
 
-          {!appointmentsLoading &&
+          {viewMode === "list" &&
+          !appointmentsLoading &&
           pagination.total > PAGINATION_VISIBILITY_THRESHOLD ? (
             <div className="flex flex-col items-center justify-between gap-4 pt-4 sm:flex-row">
               <div className="text-sm text-muted-foreground">

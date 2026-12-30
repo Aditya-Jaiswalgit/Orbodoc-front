@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useRef } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -76,6 +76,11 @@ import {
   MapPin,
   IndianRupee,
   Clock3,
+  Briefcase,
+  ChevronDown,
+  ChevronUp,
+  Hash,
+  Layers,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -112,6 +117,15 @@ import {
   updateClinicUser,
 } from "@/features/admin/services/userManagementApi";
 import { useAuth } from "@/contexts/AuthContext";
+import { useObjectPermission } from "@/features/permissions/useObjectPermission";
+import { MultiSearchableDropdown, SearchableDropdown } from "@/components/landing/doctorSearch";
+import { DoctorConsultationFeesCard } from "@/components/doctors/DoctorConsultationFeesCard";
+import { DoctorScheduleCard } from "@/components/doctors/DoctorScheduleCard";
+import {
+  masterDataService,
+  type MasterDataItem,
+} from "@/services/api/masterDataService";
+import { isHospitalEntity } from "@/utils/facilityHelper";
 import { apiRequest } from "@/services/api/client";
 import { asArray } from "@/services/api/response";
 import {
@@ -331,10 +345,11 @@ export default function RolePermissionsPage({
 }) {
   const [searchParams] = useSearchParams();
   const PAGE_SIZE = DEFAULT_PAGE_SIZE;
-  const { user, role, isMultiPlan, assignedClinics, activeClinicId } = useAuth();
+  const { user, role, isMultiPlan, assignedClinics, activeClinicId, activeClinic } = useAuth();
   const normalizedRole = normalizeRoleName(role || "");
   const isSuperAdmin = normalizedRole === "super_admin";
   const isClinicAdmin = normalizedRole === "clinic_admin";
+  const leavesAttendancePerm = useObjectPermission("leaves_attendance");
   const authUser = user as {
     id?: string | number | null;
     userId?: string | number | null;
@@ -356,6 +371,7 @@ export default function RolePermissionsPage({
   ).trim();
   const canChooseClinicForCreate =
     isSuperAdmin || (isClinicAdmin && isMultiPlan);
+  const isHospitalMode = isSuperAdmin || isHospitalEntity(activeClinic?.entity_type);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [roles, setRoles] = useState<UserRoleRecord[]>([]);
@@ -395,8 +411,16 @@ export default function RolePermissionsPage({
   const [createUserFullName, setCreateUserFullName] = useState("");
   const [createUserPhone, setCreateUserPhone] = useState("");
   const [createUserAddress, setCreateUserAddress] = useState("");
+  const [createUserEmployeeCode, setCreateUserEmployeeCode] = useState("");
   const [createUserDepartment, setCreateUserDepartment] = useState("");
+  const [createUserDepartmentId, setCreateUserDepartmentId] = useState("");
+  const [createUserDesignationId, setCreateUserDesignationId] = useState("");
+  const [createUserDepartmentIds, setCreateUserDepartmentIds] = useState<number[]>([]);
+  const [showMoreCreateDetails, setShowMoreCreateDetails] = useState(false);
   const [createUserSpecialization, setCreateUserSpecialization] = useState("");
+  const [masterDepartments, setMasterDepartments] = useState<MasterDataItem[]>([]);
+  const [masterSpecializations, setMasterSpecializations] = useState<MasterDataItem[]>([]);
+  const [masterDesignations, setMasterDesignations] = useState<MasterDataItem[]>([]);
   const [createUserQualification, setCreateUserQualification] = useState("");
   const [createUserRegistrationNumber, setCreateUserRegistrationNumber] =
     useState("");
@@ -439,7 +463,12 @@ export default function RolePermissionsPage({
   const [editUserOriginalRoleName, setEditUserOriginalRoleName] = useState("");
   const [editUserPhone, setEditUserPhone] = useState("");
   const [editUserAddress, setEditUserAddress] = useState("");
+  const [editUserEmployeeCode, setEditUserEmployeeCode] = useState("");
   const [editUserDepartment, setEditUserDepartment] = useState("");
+  const [editUserDepartmentId, setEditUserDepartmentId] = useState("");
+  const [editUserDesignationId, setEditUserDesignationId] = useState("");
+  const [editUserDepartmentIds, setEditUserDepartmentIds] = useState<number[]>([]);
+  const [showMoreEditDetails, setShowMoreEditDetails] = useState(false);
   const [editUserSpecialization, setEditUserSpecialization] = useState("");
   const [editUserQualification, setEditUserQualification] = useState("");
   const [editUserRegistrationNumber, setEditUserRegistrationNumber] =
@@ -508,6 +537,77 @@ export default function RolePermissionsPage({
     }
   });
   const lastLoadedPermissionClinicIdRef = useRef("");
+
+  const activeMasterClinicId = useMemo(() => {
+    if (createUserOpen && createUserClinicId) return Number(createUserClinicId);
+    if (editUserOpen && editingUserId) {
+      const target = users.find((u) => u.id === editingUserId);
+      if (target?.clinic_id) return Number(target.clinic_id);
+    }
+    return managedClinicId ? Number(managedClinicId) : null;
+  }, [createUserClinicId, createUserOpen, editUserOpen, editingUserId, managedClinicId, users]);
+
+  useEffect(() => {
+    if (!createUserOpen && !editUserOpen && !viewUserOpen) return;
+    let cancelled = false;
+    const loadMasterOptions = async () => {
+      try {
+        const [depts, specs, desigs] = await Promise.all([
+          masterDataService.list("departments", { clinicId: activeMasterClinicId }),
+          masterDataService.list("specializations", { clinicId: activeMasterClinicId }),
+          masterDataService.list("designations", { clinicId: activeMasterClinicId }),
+        ]);
+        if (cancelled) return;
+        setMasterDepartments(depts);
+        setMasterSpecializations(specs);
+        setMasterDesignations(desigs);
+      } catch {
+        // Non-blocking fallback when user lacks master_data read permission
+      }
+    };
+    void loadMasterOptions();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMasterClinicId, createUserOpen, editUserOpen, viewUserOpen]);
+
+  const departmentOptions = useMemo(
+    () => masterDepartments.map((d) => ({ value: String(d.id), label: d.name })),
+    [masterDepartments],
+  );
+  const designationOptions = useMemo(
+    () => masterDesignations.map((d) => ({ value: String(d.id), label: d.name })),
+    [masterDesignations],
+  );
+  const getSpecializationOptionsForDept = (deptIdStr: string) => {
+    const deptIdNum = Number(deptIdStr || 0);
+    if (!deptIdNum) {
+      return masterSpecializations.map((s) => ({ value: s.name, label: s.name }));
+    }
+    const directMatches = masterSpecializations.filter(
+      (s) => Number(s.department_id || 0) === deptIdNum,
+    );
+    if (directMatches.length > 0) {
+      const unmappedCustom = masterSpecializations.filter((s) => !s.department_id);
+      return [...directMatches, ...unmappedCustom].map((s) => ({
+        value: s.name,
+        label: s.name,
+      }));
+    }
+    // Non-clinical / unmapped departments (e.g. Billing & Accounts) — keep all options accessible
+    return masterSpecializations.map((s) => ({ value: s.name, label: s.name }));
+  };
+  const createSpecializationOptions = useMemo(
+    () => getSpecializationOptionsForDept(createUserDepartmentId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [masterSpecializations, createUserDepartmentId],
+  );
+  const editSpecializationOptions = useMemo(
+    () => getSpecializationOptionsForDept(editUserDepartmentId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [masterSpecializations, editUserDepartmentId],
+  );
+  const specializationOptions = masterSpecializations;
 
   const loadPlanSystemObjectIds = async (clinicId: string) => {
     if (!clinicId) {
@@ -1441,7 +1541,12 @@ export default function RolePermissionsPage({
     setCreateUserPassword("");
     setCreateUserPhone("");
     setCreateUserAddress("");
+    setCreateUserEmployeeCode("");
     setCreateUserDepartment("");
+    setCreateUserDepartmentId("");
+    setCreateUserDesignationId("");
+    setCreateUserDepartmentIds([]);
+    setShowMoreCreateDetails(isHospitalMode);
     setCreateUserSpecialization("");
     setCreateUserQualification("");
     setCreateUserRegistrationNumber("");
@@ -1540,7 +1645,11 @@ export default function RolePermissionsPage({
         role_id: selectedRole.role_id,
         phone: createUserPhone.trim() || null,
         address: createUserAddress.trim() || null,
+        employee_code: createUserEmployeeCode.trim() || null,
         department: createUserDepartment.trim() || null,
+        department_id: createUserDepartmentId ? Number(createUserDepartmentId) : null,
+        designation_id: createUserDesignationId ? Number(createUserDesignationId) : null,
+        department_ids: createUserDepartmentIds,
         specialization: createUserSpecialization.trim() || null,
         qualification: createUserQualification.trim() || null,
         registration_number:
@@ -1565,7 +1674,12 @@ export default function RolePermissionsPage({
       setCreateUserPassword("");
       setCreateUserPhone("");
       setCreateUserAddress("");
+      setCreateUserEmployeeCode("");
       setCreateUserDepartment("");
+      setCreateUserDepartmentId("");
+      setCreateUserDesignationId("");
+      setCreateUserDepartmentIds([]);
+      setShowMoreCreateDetails(isHospitalMode);
       setCreateUserSpecialization("");
       setCreateUserQualification("");
       setCreateUserRegistrationNumber("");
@@ -1709,7 +1823,15 @@ export default function RolePermissionsPage({
     setEditUserOriginalRoleName(user.role || "");
     setEditUserPhone(user.phone || "");
     setEditUserAddress(user.address || "");
-    setEditUserDepartment(user.department || "");
+    setEditUserEmployeeCode(user.employee_code || "");
+    setEditUserDepartment(user.department_name || user.department || "");
+    setEditUserDepartmentId(user.department_id ? String(user.department_id) : "");
+    setEditUserDesignationId(user.designation_id ? String(user.designation_id) : "");
+    setEditUserDepartmentIds(Array.isArray(user.department_ids) ? user.department_ids : []);
+    setShowMoreEditDetails(
+      isHospitalMode ||
+        Boolean(user.department_id || user.designation_id || user.employee_code || user.department),
+    );
     setEditUserSpecialization(user.specialization || "");
     setEditUserQualification(user.qualification || "");
     setEditUserRegistrationNumber(user.registration_number || "");
@@ -1749,7 +1871,11 @@ export default function RolePermissionsPage({
       setEditUserOriginalRoleName(staff.role || "");
       setEditUserPhone(staff.phone || "");
       setEditUserAddress(staff.address || "");
-      setEditUserDepartment(staff.department || "");
+      setEditUserEmployeeCode(staff.employee_code || "");
+      setEditUserDepartment(staff.department_name || staff.department || "");
+      setEditUserDepartmentId(staff.department_id ? String(staff.department_id) : "");
+      setEditUserDesignationId(staff.designation_id ? String(staff.designation_id) : "");
+      setEditUserDepartmentIds(Array.isArray(staff.department_ids) ? staff.department_ids : []);
       setEditUserSpecialization(staff.specialization || "");
       setEditUserQualification(staff.qualification || "");
       setEditUserRegistrationNumber(staff.registration_number || "");
@@ -1851,7 +1977,11 @@ export default function RolePermissionsPage({
         full_name: fullName,
         phone,
         address: editUserAddress.trim() || null,
+        employee_code: editUserEmployeeCode.trim() || null,
         department: editUserDepartment.trim() || null,
+        department_id: editUserDepartmentId ? Number(editUserDepartmentId) : null,
+        designation_id: editUserDesignationId ? Number(editUserDesignationId) : null,
+        department_ids: editUserDepartmentIds,
         specialization: editUserSpecialization.trim() || null,
         qualification: editUserQualification.trim() || null,
         registration_number:
@@ -2514,7 +2644,7 @@ export default function RolePermissionsPage({
                               </TableCell>
                             )}
                             {userColumnVisibility.department && (
-                              <TableCell>{user.department || "-"}</TableCell>
+                              <TableCell>{user.department_name || user.department || "-"}</TableCell>
                             )}
                             {userColumnVisibility.specialization && (
                               <TableCell>
@@ -3435,13 +3565,141 @@ export default function RolePermissionsPage({
               </section>
 
               <section className="rounded-xl border bg-white p-4 shadow-sm sm:rounded-2xl sm:p-5">
-                <div className="mb-4">
-                  <h3 className="font-semibold text-slate-900">Professional details</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Optional information can be added now or later</p>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Professional details</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {isHospitalMode
+                        ? "Assign department, designation & optional data access scope"
+                        : "Optional information can be added now or later"}
+                    </p>
+                  </div>
+                  {!isHospitalMode && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 gap-1 text-xs text-teal-700 hover:bg-teal-50 hover:text-teal-800"
+                      onClick={() => setShowMoreCreateDetails((prev) => !prev)}
+                    >
+                      {showMoreCreateDetails ? (
+                        <>
+                          Hide optional fields <ChevronUp className="h-3.5 w-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          More details (Optional) <ChevronDown className="h-3.5 w-3.5" />
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-4 min-[480px]:grid-cols-2">
-                  <div className="space-y-1.5"><Label htmlFor="create-user-department">Department</Label><Input id="create-user-department" autoComplete="off" value={createUserDepartment} onChange={(event) => setCreateUserDepartment(event.target.value)} placeholder="e.g. Cardiology" className="h-11" /></div>
-                  <div className="space-y-1.5"><Label htmlFor="create-user-specialization">Specialization</Label><Input id="create-user-specialization" autoComplete="off" value={createUserSpecialization} onChange={(event) => setCreateUserSpecialization(event.target.value)} placeholder="e.g. General Medicine" className="h-11" /></div>
+                  {(isHospitalMode || showMoreCreateDetails) && (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="create-user-emp-code">Employee code</Label>
+                        <div className="relative">
+                          <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Input
+                            id="create-user-emp-code"
+                            autoComplete="off"
+                            value={createUserEmployeeCode}
+                            onChange={(event) => setCreateUserEmployeeCode(event.target.value)}
+                            placeholder="e.g. EMP-101"
+                            className="h-11 pl-9"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Designation</Label>
+                        <SearchableDropdown
+                          value={createUserDesignationId}
+                          options={designationOptions}
+                          placeholder="Select designation"
+                          searchPlaceholder="Search designation..."
+                          icon={Briefcase}
+                          onChange={(val) => setCreateUserDesignationId(val)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Primary department</Label>
+                        {departmentOptions.length > 0 ? (
+                          <SearchableDropdown
+                            value={createUserDepartmentId}
+                            options={departmentOptions}
+                            placeholder="Select department"
+                            searchPlaceholder="Search department..."
+                            icon={Layers}
+                            onChange={(val) => {
+                              setCreateUserDepartmentId(val);
+                              const matched = masterDepartments.find((d) => String(d.id) === val);
+                              setCreateUserDepartment(matched?.name || "");
+                              if (createUserSpecialization) {
+                                const currentSpec = masterSpecializations.find(
+                                  (s) => s.name === createUserSpecialization,
+                                );
+                                if (currentSpec?.department_id && String(currentSpec.department_id) !== val) {
+                                  setCreateUserSpecialization("");
+                                }
+                              }
+                            }}
+                          />
+                        ) : (
+                          <Input
+                            id="create-user-department"
+                            autoComplete="off"
+                            value={createUserDepartment}
+                            onChange={(event) => setCreateUserDepartment(event.target.value)}
+                            placeholder="e.g. Cardiology"
+                            className="h-11"
+                          />
+                        )}
+                      </div>
+                    </>
+                  )}
+                  <div className="space-y-1.5">
+                    <Label>Specialization</Label>
+                    {specializationOptions.length > 0 ? (
+                      <SearchableDropdown
+                        value={createUserSpecialization}
+                        options={createSpecializationOptions}
+                        placeholder="Select specialization"
+                        searchPlaceholder="Search specialization..."
+                        icon={Stethoscope}
+                        onChange={(val) => {
+                          setCreateUserSpecialization(val);
+                          const matchedSpec = masterSpecializations.find((s) => s.name === val);
+                          if (matchedSpec?.department_id && !createUserDepartmentId) {
+                            setCreateUserDepartmentId(String(matchedSpec.department_id));
+                            setCreateUserDepartment(matchedSpec.department_name || "");
+                          }
+                        }}
+                      />
+                    ) : (
+                      <Input
+                        id="create-user-specialization"
+                        autoComplete="off"
+                        value={createUserSpecialization}
+                        onChange={(event) => setCreateUserSpecialization(event.target.value)}
+                        placeholder="e.g. General Medicine"
+                        className="h-11"
+                      />
+                    )}
+                  </div>
+                  {(isHospitalMode || showMoreCreateDetails) && departmentOptions.length > 0 && (
+                    <div className="space-y-1.5 min-[480px]:col-span-2">
+                      <Label>Allowed departments</Label>
+                      <MultiSearchableDropdown
+                        values={createUserDepartmentIds.map(String)}
+                        options={departmentOptions}
+                        placeholder="All departments (default)"
+                        searchPlaceholder="Search departments..."
+                        icon={Layers}
+                        onChange={(vals) => setCreateUserDepartmentIds(vals.map(Number).filter((n) => n > 0))}
+                      />
+                    </div>
+                  )}
                   <div className="space-y-1.5"><Label htmlFor="create-user-qualification">Qualification</Label><Input id="create-user-qualification" autoComplete="off" value={createUserQualification} onChange={(event) => setCreateUserQualification(event.target.value)} placeholder="e.g. MBBS, MD" className="h-11" /></div>
                   {(isDoctorCreateRole || isNurseCreateRole) && <div className="space-y-1.5"><Label htmlFor="create-user-registration">Registration number</Label><Input id="create-user-registration" autoComplete="off" value={createUserRegistrationNumber} onChange={(event) => setCreateUserRegistrationNumber(event.target.value)} placeholder="Professional registration number" className="h-11" /></div>}
                   <div className="space-y-1.5">
@@ -3531,6 +3789,8 @@ export default function RolePermissionsPage({
                         setEditUserIsDoctor(checked);
                         if (!checked) {
                           setEditUserDepartment("");
+                          setEditUserDepartmentId("");
+                          setEditUserDepartmentIds([]);
                           setEditUserSpecialization("");
                           setEditUserQualification("");
                           setEditUserRegistrationNumber("");
@@ -3671,16 +3931,103 @@ export default function RolePermissionsPage({
                 <p className="mt-0.5 text-xs text-slate-500">Optional workplace and qualification information</p>
               </div>
               <div className="grid gap-4 min-[480px]:grid-cols-2">
+                {(isHospitalMode || showMoreEditDetails) && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-user-emp-code">Employee code</Label>
+                      <div className="relative">
+                        <Hash className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="edit-user-emp-code"
+                          value={editUserEmployeeCode}
+                          onChange={(event) => setEditUserEmployeeCode(event.target.value)}
+                          placeholder="e.g. EMP-101"
+                          className="h-11 pl-9"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Designation</Label>
+                      <SearchableDropdown
+                        value={editUserDesignationId}
+                        options={designationOptions}
+                        placeholder="Select designation"
+                        searchPlaceholder="Search designation..."
+                        icon={Briefcase}
+                        onChange={(val) => setEditUserDesignationId(val)}
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-user-department">Department {hasDoctorEditProfile && <span className="text-red-500">*</span>}</Label>
-                  <Input id="edit-user-department" value={editUserDepartment} onChange={(event) => { setEditUserDepartment(event.target.value); setEditUserErrors((prev) => ({ ...prev, department: "" })); }} placeholder="e.g. Cardiology" className={cn("h-11", editUserErrors.department && "border-red-500 focus-visible:ring-red-200")} aria-invalid={Boolean(editUserErrors.department)} />
+                  {departmentOptions.length > 0 ? (
+                    <SearchableDropdown
+                      value={editUserDepartmentId}
+                      options={departmentOptions}
+                      placeholder={editUserDepartment || "Select department"}
+                      searchPlaceholder="Search department..."
+                      icon={Layers}
+                      invalid={Boolean(editUserErrors.department)}
+                      onChange={(val) => {
+                        setEditUserDepartmentId(val);
+                        const matched = masterDepartments.find((d) => String(d.id) === val);
+                        setEditUserDepartment(matched?.name || "");
+                        if (editUserSpecialization) {
+                          const currentSpec = masterSpecializations.find(
+                            (s) => s.name === editUserSpecialization,
+                          );
+                          if (currentSpec?.department_id && String(currentSpec.department_id) !== val) {
+                            setEditUserSpecialization("");
+                          }
+                        }
+                        setEditUserErrors((prev) => ({ ...prev, department: "" }));
+                      }}
+                    />
+                  ) : (
+                    <Input id="edit-user-department" value={editUserDepartment} onChange={(event) => { setEditUserDepartment(event.target.value); setEditUserErrors((prev) => ({ ...prev, department: "" })); }} placeholder="e.g. Cardiology" className={cn("h-11", editUserErrors.department && "border-red-500 focus-visible:ring-red-200")} aria-invalid={Boolean(editUserErrors.department)} />
+                  )}
                   {editUserErrors.department && <p className="text-xs font-medium text-red-600">{editUserErrors.department}</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-user-specialization">Specialization {hasDoctorEditProfile && <span className="text-red-500">*</span>}</Label>
-                  <Input id="edit-user-specialization" value={editUserSpecialization} onChange={(event) => { setEditUserSpecialization(event.target.value); setEditUserErrors((prev) => ({ ...prev, specialization: "" })); }} placeholder="e.g. General Medicine" className={cn("h-11", editUserErrors.specialization && "border-red-500 focus-visible:ring-red-200")} aria-invalid={Boolean(editUserErrors.specialization)} />
+                  {specializationOptions.length > 0 ? (
+                    <SearchableDropdown
+                      value={editUserSpecialization}
+                      options={editSpecializationOptions}
+                      placeholder="Select specialization"
+                      searchPlaceholder="Search specialization..."
+                      icon={Stethoscope}
+                      invalid={Boolean(editUserErrors.specialization)}
+                      onChange={(val) => {
+                        setEditUserSpecialization(val);
+                        const matchedSpec = masterSpecializations.find((s) => s.name === val);
+                        if (matchedSpec?.department_id && !editUserDepartmentId) {
+                          setEditUserDepartmentId(String(matchedSpec.department_id));
+                          setEditUserDepartment(matchedSpec.department_name || "");
+                          setEditUserErrors((prev) => ({ ...prev, department: "" }));
+                        }
+                        setEditUserErrors((prev) => ({ ...prev, specialization: "" }));
+                      }}
+                    />
+                  ) : (
+                    <Input id="edit-user-specialization" value={editUserSpecialization} onChange={(event) => { setEditUserSpecialization(event.target.value); setEditUserErrors((prev) => ({ ...prev, specialization: "" })); }} placeholder="e.g. General Medicine" className={cn("h-11", editUserErrors.specialization && "border-red-500 focus-visible:ring-red-200")} aria-invalid={Boolean(editUserErrors.specialization)} />
+                  )}
                   {editUserErrors.specialization && <p className="text-xs font-medium text-red-600">{editUserErrors.specialization}</p>}
                 </div>
+                {(isHospitalMode || showMoreEditDetails) && departmentOptions.length > 0 && (
+                  <div className="space-y-1.5 min-[480px]:col-span-2">
+                    <Label>Allowed departments</Label>
+                    <MultiSearchableDropdown
+                      values={editUserDepartmentIds.map(String)}
+                      options={departmentOptions}
+                      placeholder="All departments (default)"
+                      searchPlaceholder="Search departments..."
+                      icon={Layers}
+                      onChange={(vals) => setEditUserDepartmentIds(vals.map(Number).filter((n) => n > 0))}
+                    />
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-user-qualification">Qualification {hasDoctorEditProfile && <span className="text-red-500">*</span>}</Label>
                   <Input id="edit-user-qualification" value={editUserQualification} onChange={(event) => { setEditUserQualification(event.target.value); setEditUserErrors((prev) => ({ ...prev, qualification: "" })); }} placeholder="e.g. MBBS, MD" className={cn("h-11", editUserErrors.qualification && "border-red-500 focus-visible:ring-red-200")} aria-invalid={Boolean(editUserErrors.qualification)} />
@@ -3743,6 +4090,30 @@ export default function RolePermissionsPage({
                 </div>
               </div>
             </section>
+            {hasDoctorEditProfile && editingUserId && (
+              <>
+                <DoctorConsultationFeesCard
+                  doctorId={editingUserId}
+                  clinicId={
+                    users.find((u) => u.id === editingUserId)?.clinic_id ||
+                    managedClinicId ||
+                    null
+                  }
+                  baseFee={editUserConsultationFee}
+                />
+                {(isSuperAdmin || leavesAttendancePerm.canView) && (
+                  <DoctorScheduleCard
+                    doctorId={editingUserId}
+                    clinicId={
+                      users.find((u) => u.id === editingUserId)?.clinic_id ||
+                      managedClinicId ||
+                      null
+                    }
+                    isAdmin
+                  />
+                )}
+              </>
+            )}
           </div>
 
           <DialogFooter className="grid shrink-0 grid-cols-2 gap-2 border-t bg-white px-3 py-3 sm:flex sm:justify-between sm:px-7 sm:py-4">
@@ -4010,7 +4381,9 @@ export default function RolePermissionsPage({
               <h3 className="mb-4 font-semibold text-slate-900">Professional details</h3>
               <div className="grid gap-3 min-[520px]:grid-cols-2 lg:grid-cols-3">
                 {[
-                  { label: "Department", value: viewingUser?.department || "—", icon: Building2 },
+                  { label: "Employee code", value: viewingUser?.employee_code || "—", icon: Hash },
+                  { label: "Department", value: viewingUser?.department_name || viewingUser?.department || "—", icon: Building2 },
+                  { label: "Designation", value: viewingUser?.designation_name || "—", icon: Briefcase },
                   { label: "Specialization", value: viewingUser?.specialization || "—", icon: Stethoscope },
                   { label: "Qualification", value: viewingUser?.qualification || "—", icon: GraduationCap },
                   { label: "Registration number", value: viewingUser?.registration_number || "—", icon: BadgeCheck },

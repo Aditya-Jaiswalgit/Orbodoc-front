@@ -64,4 +64,5 @@ export interface HistoryPayload {
   };
   visits: VisitItem[];
   labReports: LabReportItem[];
+  uploadedDocuments?: import("@/services/api/patient/patientDocumentService").PatientDocumentItem[];
 }

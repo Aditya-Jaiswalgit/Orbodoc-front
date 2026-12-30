@@ -15,6 +15,8 @@ import { useClinicCreatePermission } from "@/hooks/useClinicCreatePermission";
 import { cn } from "@/lib/utils";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { SearchableDropdown } from "@/components/landing/doctorSearch";
+import { FACILITY_CATEGORIES, getFacilityLabels } from "@/utils/facilityHelper";
+import { fetchFacilityCategories } from "@/services/api/auth/signupService";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/common/RefreshButton";
@@ -78,6 +80,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  LocateFixed,
   Calendar,
   Users,
   Plus,
@@ -128,6 +131,14 @@ interface Clinic {
   subscription_plan?: string;
   subscription_status?: string;
   address: string;
+  entity_type?: string | null;
+  facility_category?: string | null;
+  registration_number?: string | null;
+  accreditation_number?: string | null;
+  bed_capacity?: string | number | null;
+  parent_org_id?: string | number | null;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   phone: string;
   email: string;
   created_at: string;
@@ -372,6 +383,27 @@ const editClinicFormSchema = z.object({
       message: "Select a valid closing time",
     }),
   logo_url: z.string().trim().optional(),
+  latitude: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= -90 && Number(v) <= 90),
+      { message: "Latitude must be between -90 and 90" },
+    ),
+  longitude: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (v) => !v || (Number.isFinite(Number(v)) && Number(v) >= -180 && Number(v) <= 180),
+      { message: "Longitude must be between -180 and 180" },
+    ),
+  entity_type: z.enum(["clinic", "hospital"]).optional(),
+  facility_category: z.string().trim().max(120).optional(),
+  registration_number: z.string().trim().max(100).optional(),
+  accreditation_number: z.string().trim().max(100).optional(),
+  bed_capacity: z.string().trim().optional(),
 }).refine(
   (values) =>
     !values.available_from ||
@@ -491,7 +523,11 @@ const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 export default function Clinics() {
   const perm = useObjectPermission("clinics");
   const { canCreate, showUpgradeHint } = useClinicCreatePermission();
-  const { activeClinicId, switchClinic, refreshClinics } = useAuth();
+  const { activeClinic, activeClinicId, role, switchClinic, refreshClinics } = useAuth();
+  const facilityLabels = useMemo(
+    () => getFacilityLabels(activeClinic?.entity_type, role),
+    [activeClinic?.entity_type, role],
+  );
   const canManageActions = perm.canEdit || perm.canDelete;
   const navigate = useNavigate();
   const location = useLocation();
@@ -580,6 +616,29 @@ export default function Clinics() {
   const [pendingEditStateValue, setPendingEditStateValue] = useState("");
   const [pendingEditCityValue, setPendingEditCityValue] = useState("");
   const [editIndiaCities, setEditIndiaCities] = useState<IndiaCity[]>([]);
+  const [clinicCategoryOptions, setClinicCategoryOptions] = useState<string[]>([...FACILITY_CATEGORIES.clinic]);
+  const [hospitalCategoryOptions, setHospitalCategoryOptions] = useState<string[]>([...FACILITY_CATEGORIES.hospital]);
+
+  useEffect(() => {
+    let active = true;
+    fetchFacilityCategories("clinic")
+      .then((rows) => {
+        if (!active) return;
+        const names = rows.map((r: { name?: string }) => String(r?.name || "").trim()).filter(Boolean);
+        if (names.length > 0) setClinicCategoryOptions(names);
+      })
+      .catch(() => undefined);
+    fetchFacilityCategories("hospital")
+      .then((rows) => {
+        if (!active) return;
+        const names = rows.map((r: { name?: string }) => String(r?.name || "").trim()).filter(Boolean);
+        if (names.length > 0) setHospitalCategoryOptions(names);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [statesLoading, setStatesLoading] = useState(false);
   const [citiesLoading, setCitiesLoading] = useState(false);
   const [editCitiesLoading, setEditCitiesLoading] = useState(false);
@@ -648,6 +707,13 @@ export default function Clinics() {
       available_from: "",
       available_to: "",
       logo_url: "",
+      latitude: "",
+      longitude: "",
+      entity_type: "clinic",
+      facility_category: "",
+      registration_number: "",
+      accreditation_number: "",
+      bed_capacity: "0",
     },
   });
   const createClinicForm = useForm<CreateClinicFormValues>({
@@ -1613,6 +1679,25 @@ export default function Clinics() {
           ? String(target.available_to).slice(0, 5)
           : "",
         logo_url: target.logo_url ?? "",
+        latitude:
+          target.latitude !== null && target.latitude !== undefined
+            ? String(target.latitude)
+            : "",
+        longitude:
+          target.longitude !== null && target.longitude !== undefined
+            ? String(target.longitude)
+            : "",
+        entity_type:
+          String(target.entity_type || "clinic").toLowerCase() === "hospital"
+            ? "hospital"
+            : "clinic",
+        facility_category: target.facility_category ?? "",
+        registration_number: target.registration_number ?? "",
+        accreditation_number: target.accreditation_number ?? "",
+        bed_capacity:
+          target.bed_capacity !== null && target.bed_capacity !== undefined
+            ? String(target.bed_capacity)
+            : "0",
       });
       setIsEditClinicOpen(true);
     } catch (error) {
@@ -2148,6 +2233,13 @@ export default function Clinics() {
           // The UI displays 12-hour labels, while MySQL TIME uses 24-hour HH:mm:ss.
           available_from: toClinicApiTime(data.available_from),
           available_to: toClinicApiTime(data.available_to),
+          latitude: data.latitude?.trim() ? Number(data.latitude.trim()) : null,
+          longitude: data.longitude?.trim() ? Number(data.longitude.trim()) : null,
+          entity_type: data.entity_type || "clinic",
+          facility_category: data.facility_category?.trim() || null,
+          registration_number: data.registration_number?.trim() || null,
+          accreditation_number: data.accreditation_number?.trim() || null,
+          bed_capacity: data.entity_type === "hospital" && data.bed_capacity?.trim() ? Math.max(0, Math.floor(Number(data.bed_capacity))) : 0,
         }),
       });
 
@@ -2220,17 +2312,17 @@ export default function Clinics() {
           <div>
             <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
               <Building2 className="w-6 h-6" />
-              Clinic Management
+              {facilityLabels.management}
             </h1>
             <p className="text-muted-foreground">
-              Manage all clinics and their administrators
+              Manage all {facilityLabels.lowerPlural} and their administrators
             </p>
           </div>
           <div className="flex items-center gap-3">
             {canCreate && (
               <Button onClick={() => setIsCreateClinicOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
-                Create Clinic
+                Create {facilityLabels.singular}
               </Button>
             )}
             {showUpgradeHint && (
@@ -2250,7 +2342,7 @@ export default function Clinics() {
               <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Clinic
+                    {facilityLabels.singular}
                   </label>
                   <Select
                     value={selectedClinicId}
@@ -2260,7 +2352,7 @@ export default function Clinics() {
                     }}
                   >
                     <SelectTrigger className="clinic-select-trigger h-11 bg-background shadow-sm">
-                      <SelectValue placeholder="Select clinic" />
+                      <SelectValue placeholder={`Select ${facilityLabels.lower}`} />
                     </SelectTrigger>
                     <SelectContent>
                       {clinics.map((clinic) => (
@@ -2432,7 +2524,7 @@ export default function Clinics() {
               <div className="space-y-3 border-t border-border/60 pt-5">
                 <div>
                   <h3 className="font-semibold text-foreground">Live Operational Snapshot</h3>
-                  <p className="text-xs text-muted-foreground">Current clinic health, independent of the selected date.</p>
+                  <p className="text-xs text-muted-foreground">Current {facilityLabels.lower} health, independent of the selected date.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {[
@@ -2475,7 +2567,7 @@ export default function Clinics() {
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{pagination.total}</p>
-                  <p className="text-sm text-muted-foreground">Total Clinics</p>
+                  <p className="text-sm text-muted-foreground">Total {facilityLabels.plural}</p>
                 </div>
               </div>
             </CardContent>
@@ -2491,7 +2583,7 @@ export default function Clinics() {
                     {clinics.filter((c) => asActiveBoolean(c.is_active)).length}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Active Clinics
+                    Active {facilityLabels.plural}
                   </p>
                 </div>
               </div>
@@ -2656,7 +2748,12 @@ export default function Clinics() {
                           )}
                           <div>
                             <p className="font-medium text-foreground hover:text-primary hover:underline">
-                              {clinic.name}
+                              <span>{clinic.name}</span>
+                              {String(clinic.entity_type || "").toLowerCase() === "hospital" ? (
+                                <Badge className="ml-2 border-indigo-200 bg-indigo-50 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-50">
+                                  Hospital{Number(clinic.bed_capacity) > 0 ? ` · ${clinic.bed_capacity} beds` : ""}
+                                </Badge>
+                              ) : null}
                             </p>
                           </div>
                         </div>
@@ -3521,6 +3618,101 @@ export default function Clinics() {
                   )}
                 />
 
+                <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                  <p className="text-sm font-semibold text-slate-800">Facility Type &amp; Registration</p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <FormField
+                      control={editClinicForm.control}
+                      name="entity_type"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Facility Type</FormLabel>
+                          <Select value={field.value || "clinic"} onValueChange={field.onChange}>
+                            <FormControl>
+                              <SelectTrigger className="bg-white">
+                                <SelectValue placeholder="Select type" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="clinic">Clinic</SelectItem>
+                              <SelectItem value="hospital">Hospital</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editClinicForm.control}
+                      name="facility_category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Category</FormLabel>
+                          <FormControl>
+                                                        <SearchableDropdown
+                              value={field.value || ""}
+                              onChange={field.onChange}
+                              icon={Building2}
+                              placeholder={editClinicForm.watch("entity_type") === "hospital" ? "Select hospital category" : "Select clinic category"}
+                              searchPlaceholder="Search category..."
+                              options={(
+                                (() => {
+                                  const list = editClinicForm.watch("entity_type") === "hospital" ? hospitalCategoryOptions : clinicCategoryOptions;
+                                  return field.value && !list.includes(field.value) ? [field.value, ...list] : list;
+                                })()
+                              ).map((cat) => ({ value: cat, label: cat }))}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  {editClinicForm.watch("entity_type") === "hospital" ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <FormField
+                        control={editClinicForm.control}
+                        name="registration_number"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Registration No.</FormLabel>
+                            <FormControl>
+                              <Input className="bg-white" placeholder="Est. Reg. No." {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={editClinicForm.control}
+                        name="accreditation_number"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">NABH / Accred. No.</FormLabel>
+                            <FormControl>
+                              <Input className="bg-white" placeholder="Optional" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={editClinicForm.control}
+                        name="bed_capacity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Bed Capacity</FormLabel>
+                            <FormControl>
+                              <Input className="bg-white" type="number" min="0" placeholder="0" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
                 <>
                   <FormField
                     control={editClinicForm.control}
@@ -3645,6 +3837,93 @@ export default function Clinics() {
                     )}
                   />
                 </>
+
+                <div className="space-y-3 rounded-xl border border-teal-100 bg-teal-50/40 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                        <MapPin className="h-4 w-4 text-teal-600" />
+                        GPS Coordinates (for Nearby Search)
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Optional — helps patients find your clinic by distance.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      permissionIgnore
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 border-teal-200 bg-white text-teal-700 hover:bg-teal-50"
+                      onClick={() => {
+                        if (!navigator.geolocation) {
+                          toast({
+                            title: "Not supported",
+                            description: "Geolocation is not supported in this browser.",
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) => {
+                            editClinicForm.setValue("latitude", pos.coords.latitude.toFixed(6), {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                            editClinicForm.setValue("longitude", pos.coords.longitude.toFixed(6), {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                            toast({
+                              title: "Location captured",
+                              description: "Click Update Clinic to save coordinates.",
+                            });
+                          },
+                          (err) => {
+                            toast({
+                              title: "Location access failed",
+                              description:
+                                err.message || "Please allow browser location permission.",
+                              variant: "destructive",
+                            });
+                          },
+                          { enableHighAccuracy: true, timeout: 10000 },
+                        );
+                      }}
+                    >
+                      <LocateFixed className="h-3.5 w-3.5" />
+                      Use Current Location
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <FormField
+                      control={editClinicForm.control}
+                      name="latitude"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Latitude</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 22.719568" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editClinicForm.control}
+                      name="longitude"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Longitude</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. 75.857726" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
 
                 <FormField
                   control={editClinicForm.control}

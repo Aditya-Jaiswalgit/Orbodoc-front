@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Loader2, Stethoscope, Video } from "lucide-react";
+import { ArrowRight, Loader2, LocateFixed, MapPin, Stethoscope, Video } from "lucide-react";
 import { apiRequest } from "@/services/api/client";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
 import { API_ORIGIN } from "@/config/api";
@@ -76,6 +76,9 @@ export default function DoctorMarketplace() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(true);
+  const [userLocation, setUserLocation] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [radiusKm, setRadiusKm] = useState("all");
 
   useEffect(() => {
     let active = true;
@@ -92,9 +95,13 @@ export default function DoctorMarketplace() {
       try {
         setError("");
 
-        const payload = await apiRequest(
-          `/doctors/marketplace?page=${page}&limit=${PAGE_SIZE}`,
-        );
+        const qp = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+        if (userLocation) {
+          qp.set("lat", String(userLocation.lat));
+          qp.set("lng", String(userLocation.lng));
+          if (radiusKm !== "all") qp.set("radius_km", radiusKm);
+        }
+        const payload = await apiRequest(`/doctors/marketplace?${qp.toString()}`);
 
         if (!active) return;
 
@@ -136,12 +143,38 @@ export default function DoctorMarketplace() {
     return () => {
       active = false;
     };
-  }, [page]);
+  }, [page, radiusKm, userLocation]);
 
   const isEmpty = useMemo(
     () => !loading && !error && doctors.length === 0,
     [doctors.length, error, loading],
   );
+
+  const handleToggleLocation = () => {
+    if (userLocation) {
+      setUserLocation(null);
+      setRadiusKm("all");
+      setPage(1);
+      return;
+    }
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported in this browser.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setPage(1);
+        setLocating(false);
+      },
+      (err) => {
+        setError(err.message || "Location permission denied.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
 
   const openBookingPage = (doctorId) => {
     navigate(`/appointments?doctorId=${doctorId}&mode=video`);
@@ -194,8 +227,36 @@ export default function DoctorMarketplace() {
             Browse verified doctors and choose the right specialist.
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 shadow-sm">
-          {doctors.length} doctor{doctors.length === 1 ? "" : "s"} available
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleLocation}
+            disabled={locating}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-sm transition ${
+              userLocation
+                ? "border-teal-600 bg-teal-600 text-white hover:bg-teal-700"
+                : "border-teal-200 bg-white text-teal-700 hover:bg-teal-50"
+            }`}
+          >
+            {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+            {userLocation ? "Near Me: On" : "Use My Location"}
+          </button>
+          {userLocation ? (
+            <select
+              value={radiusKm}
+              onChange={(e) => { setRadiusKm(e.target.value); setPage(1); }}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm"
+            >
+              <option value="all">All distances</option>
+              <option value="5">Within 5 km</option>
+              <option value="10">Within 10 km</option>
+              <option value="25">Within 25 km</option>
+              <option value="50">Within 50 km</option>
+            </select>
+          ) : null}
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 shadow-sm">
+            {doctors.length} doctor{doctors.length === 1 ? "" : "s"} available
+          </div>
         </div>
       </div>
 
@@ -233,6 +294,17 @@ export default function DoctorMarketplace() {
                   <Video className="h-3.5 w-3.5" />
                   Video Consultation
                 </div>
+                {doctor.distance_km !== null && doctor.distance_km !== undefined ? (
+                  <div className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow-sm">
+                    <MapPin className="h-3 w-3" />
+                    {doctor.distance_km} km away
+                  </div>
+                ) : doctor.city ? (
+                  <div className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm">
+                    <MapPin className="h-3 w-3" />
+                    {doctor.city}
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-4 p-5">

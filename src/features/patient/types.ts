@@ -1,6 +1,7 @@
 export interface ApiPatient {
   id: string | number;
   patient_code?: string | null;
+  uhid?: string | null;
   email: string;
   full_name: string;
   phone: string;
@@ -62,6 +63,7 @@ export interface PatientSummary {
 export interface PatientForTable {
   id: string;
   patientCode: string;
+  uhid?: string;
   firstName: string;
   email: string;
   phone: string;

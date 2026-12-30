@@ -94,7 +94,8 @@ export function AppointmentsPageContent() {
         formData.append("appointment_date", format(appointmentData.appointmentDate, "yyyy-MM-dd"));
         formData.append("appointment_time", appointmentData.appointmentTime);
         formData.append("consultation_mode", appointmentData.consultationMode);
-        formData.append("duration_minutes", "30");
+        if (appointmentData.consultationTypeId) formData.append("consultation_type_id", String(appointmentData.consultationTypeId));
+        formData.append("duration_minutes", String(appointmentData.durationMinutes || 30));
         if (appointmentData.reason.trim()) formData.append("reason", appointmentData.reason.trim());
         if (appointmentData.notes.trim()) formData.append("notes", appointmentData.notes.trim());
         formData.append("patient_photo", appointmentData.patientPhotoFile);
@@ -107,7 +108,8 @@ export function AppointmentsPageContent() {
           appointment_date: format(appointmentData.appointmentDate, "yyyy-MM-dd"),
           appointment_time: appointmentData.appointmentTime,
           consultation_mode: appointmentData.consultationMode,
-          duration_minutes: 30,
+          consultation_type_id: appointmentData.consultationTypeId || undefined,
+          duration_minutes: appointmentData.durationMinutes || 30,
           reason: appointmentData.reason.trim() || null,
           notes: appointmentData.notes.trim() || null,
         };

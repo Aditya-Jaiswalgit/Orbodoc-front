@@ -8,6 +8,7 @@ import {
   Printer,
   RotateCcw,
   Search,
+  Share2,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -27,6 +28,10 @@ import { DialogLoadingState } from "@/components/loading/BrandedLoaders";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { LabReportsSection, PatientSummarySection, VisitHistorySection } from "@/components/patients/medical-history/sections";
+import { PatientDocumentsCard } from "@/components/patients/PatientDocumentsCard";
+import { ReferPatientDialog } from "@/components/patients/ReferPatientDialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 import type { HistoryPayload, PatientForDialog } from "@/components/patients/medical-history/types";
 import type { MedicalHistory } from "@/types/patient";
 
@@ -40,6 +45,12 @@ interface MedicalHistoryDialogProps {
 export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHistoryDialogProps) {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<HistoryPayload | null>(null);
+  const { role } = useAuth();
+  const isPatientUser = String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") === "patient";
+  const referralAccess = useObjectPermission("referrals");
+  const documentAccess = useObjectPermission("patient_documents");
+  const [referOpen, setReferOpen] = useState(false);
+  const [historyTick, setHistoryTick] = useState(0);
   const [previewReportId, setPreviewReportId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [recordFilter, setRecordFilter] = useState("all");
@@ -77,7 +88,7 @@ export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHis
       }
     };
     void fetchHistory();
-  }, [open, patient?.id]);
+  }, [open, patient?.id, historyTick]);
 
   useEffect(() => {
     setPreviewReportId(null);
@@ -171,6 +182,7 @@ export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHis
   if (!patient) return null;
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-slate-50 p-0 text-slate-900 shadow-2xl sm:h-[min(880px,calc(100dvh-2rem))] sm:w-[calc(100vw-2rem)] sm:rounded-[24px] [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100 [&>button]:ring-1 [&>button]:ring-white/20 hover:[&>button]:bg-white/20">
         <DialogHeader className="relative shrink-0 overflow-hidden bg-slate-950 px-4 py-4 pr-14 text-white sm:px-7 sm:py-5">
@@ -331,6 +343,15 @@ export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHis
                     setPreviewReportId={setPreviewReportId}
                   />
                 ) : null}
+                {patient?.id && (isPatientUser || documentAccess.canView || documentAccess.canAdd) ? (
+                  <PatientDocumentsCard
+                    patientId={patient.id}
+                    patientName={patientName}
+                    documents={history?.uploadedDocuments || []}
+                    onChanged={() => setHistoryTick((t) => t + 1)}
+                    title="Uploaded Documents & Paper Prescriptions"
+                  />
+                ) : null}
               </>
             )}
           </div>
@@ -343,6 +364,19 @@ export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHis
             <Printer className="mr-2 h-4 w-4" />
             Print
           </Button>
+          {!isPatientUser && referralAccess.canAdd ? (
+            <Button
+              type="button"
+              permissionObject="referrals"
+              permissionAction="add"
+              variant="outline"
+              className="h-9 rounded-xl border-teal-200 bg-teal-50/70 px-3.5 text-teal-700 shadow-none hover:bg-teal-100"
+              onClick={() => setReferOpen(true)}
+            >
+              <Share2 className="mr-2 h-4 w-4" />
+              Refer Patient
+            </Button>
+          ) : null}
           <Button className="h-9 rounded-xl bg-slate-900 px-4 text-white hover:bg-slate-800" onClick={() => onOpenChange(false)}>
             <X className="mr-2 h-4 w-4" />
             Close
@@ -351,6 +385,20 @@ export function MedicalHistoryDialog({ open, onOpenChange, patient }: MedicalHis
         </div>
       </DialogContent>
     </Dialog>
+    <ReferPatientDialog
+      open={referOpen}
+      onOpenChange={setReferOpen}
+      patient={
+        patient
+          ? {
+              id: patient.id,
+              name: patientName,
+              patientCode: patient.patientCode,
+            }
+          : null
+      }
+    />
+    </>
   );
 }
 

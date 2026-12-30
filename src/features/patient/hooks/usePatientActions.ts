@@ -36,6 +36,7 @@ export const usePatientActions = ({
   const [consultationDialogOpen, setConsultationDialogOpen] = useState(false);
   const [prescriptionDialogOpen, setPrescriptionDialogOpen] = useState(false);
   const [labReportsDialogOpen, setLabReportsDialogOpen] = useState(false);
+  const [referDialogOpen, setReferDialogOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<PatientForTable | null>(null);
   const [editPatient, setEditPatient] = useState<PatientForTable | null>(null);
   const [billingSummary, setBillingSummary] = useState<PatientSummary | null>(null);
@@ -187,7 +188,8 @@ export const usePatientActions = ({
         appointment_date: format(appointmentData.appointmentDate, "yyyy-MM-dd"),
         appointment_time: appointmentData.appointmentTime,
         consultation_mode: appointmentData.consultationMode,
-        duration_minutes: 30,
+        consultation_type_id: appointmentData.consultationTypeId || undefined,
+        duration_minutes: appointmentData.durationMinutes || 30,
         reason: appointmentData.reason.trim() || null,
         notes: appointmentData.notes.trim() || null,
       });
@@ -227,6 +229,7 @@ export const usePatientActions = ({
     consultationDialogOpen,
     prescriptionDialogOpen,
     labReportsDialogOpen,
+    referDialogOpen,
     selectedPatient,
     editPatient,
     billingSummary,
@@ -238,6 +241,7 @@ export const usePatientActions = ({
     setConsultationDialogOpen,
     setPrescriptionDialogOpen,
     setLabReportsDialogOpen,
+    setReferDialogOpen,
     setSelectedPatient,
     setEditPatient,
     handleAddPatient,

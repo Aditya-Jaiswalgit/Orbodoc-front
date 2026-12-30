@@ -45,7 +45,7 @@ export default function SignupPage() {
       <div className="solo-doctor-register grid min-h-screen min-h-[100dvh] items-stretch bg-[#f8fafb] lg:grid-cols-[1fr_0.92fr]">
         <div className="solo-doctor-register-left self-stretch [&>div]:h-full">
         <AuthLeftPanel
-          logo={<RegistrationBrandLogo label="Clinic Platform" />}
+          logo={<RegistrationBrandLogo label={page.isHospitalSignup ? "Hospital Platform" : "Clinic Platform"} />}
           title={<em className="text-[#6ee7b7]">Feature Summary</em>}
           subtitle="End-to-end clinic operations in one platform for staff, doctors, and admins with secure workflows and faster daily execution."
           features={signupFeatures.map((feature, index) => {
@@ -73,6 +73,7 @@ export default function SignupPage() {
               <RegistrationForm
                 error={page.error}
                 isDoctor={page.isDoctor}
+                isHospital={page.isHospitalSignup}
                 isLoading={page.isLoading}
                 values={page.registrationForm}
                 errors={page.registrationErrors}

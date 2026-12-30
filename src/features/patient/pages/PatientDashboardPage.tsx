@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Calendar, CalendarClock, CalendarPlus, CheckCircle2, FileText, IndianRupee, ReceiptText, Stethoscope } from "lucide-react";
+import { ArrowUpRight, Calendar, CalendarClock, CalendarPlus, CheckCircle2, FileText, FileUp, IndianRupee, ReceiptText, Stethoscope } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/dashboard/StatCard";
+import { UploadPatientDocumentDialog } from "@/components/patients/UploadPatientDocumentDialog";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   buildDashboardPath,
   getCurrentAndUpcomingDateRange,
@@ -51,6 +53,11 @@ const formatAppointmentSchedule = (date?: string, time?: string) => {
 };
 
 export function PatientDashboard() {
+  const { user } = useAuth();
+  const currentPatientId = (user as { userId?: number; id?: number } | null)?.userId ?? (user as { userId?: number; id?: number } | null)?.id ?? null;
+  const currentPatientName = (user as { full_name?: string; fullName?: string; name?: string } | null)?.full_name || (user as { full_name?: string; fullName?: string; name?: string } | null)?.fullName || "Patient";
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [data, setData] = useState<PatientData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,7 +82,7 @@ export function PatientDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   if (loading) return <PageLoadingState label="Loading patient dashboard..." />;
   if (!data) return <div className="p-8 text-center text-muted-foreground">No data available</div>;
@@ -98,14 +105,26 @@ export function PatientDashboard() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Choose from all available clinics and doctors in the system.</p>
         </div>
-        <Button asChild className="w-full shrink-0 sm:w-auto">
-          <Link to="/book-consultation?mode=in_person">Find Clinic &amp; Doctor</Link>
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            type="button"
+            permissionIgnore
+            variant="outline"
+            onClick={() => setUploadOpen(true)}
+            className="w-full shrink-0 gap-2 border-teal-200 bg-white text-teal-800 hover:bg-teal-50 sm:w-auto"
+          >
+            <FileUp className="h-4 w-4" />
+            Upload Records
+          </Button>
+          <Button asChild className="w-full shrink-0 sm:w-auto">
+            <Link to="/book-consultation?mode=in_person">Find Clinic &amp; Doctor</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="dashboard-kpi-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Upcoming Appointments" value={data.upcoming_appointments.length} icon={<Calendar className="h-6 w-6" />} iconClassName="bg-primary/10 text-primary" to={buildDashboardPath("/appointments", getCurrentAndUpcomingDateRange())} />
-        <StatCard title="Lab Reports" value={data.recent_lab_reports.length} icon={<FileText className="h-6 w-6" />} iconClassName="bg-success/10 text-success" to={buildDashboardPath("/lab/reports", recentRange)} />
+        <StatCard title="Reports & Docs" value={data.recent_lab_reports.length} icon={<FileText className="h-6 w-6" />} iconClassName="bg-success/10 text-success" to="/profile" />
         <StatCard title="Bills" value={data.recent_bills.length} icon={<IndianRupee className="h-6 w-6" />} iconClassName="bg-warning/10 text-warning" to={buildDashboardPath("/billing/treatment", recentRange)} />
         <StatCard title="Paid Bills" value={paidBills} icon={<CheckCircle2 className="h-6 w-6" />} iconClassName="bg-emerald-100 text-emerald-700" to={buildDashboardPath("/billing/treatment", { ...recentRange, status: "paid" })} />
       </div>
@@ -159,6 +178,13 @@ export function PatientDashboard() {
           <Link to={buildDashboardPath("/billing/treatment", recentRange)} className="relative mt-4 inline-flex items-center gap-1 text-sm font-bold text-amber-700 hover:text-amber-900">View billing history <ArrowUpRight className="h-4 w-4" /></Link>
         </section>
       </div>
+      <UploadPatientDocumentDialog
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        patientId={currentPatientId}
+        patientName={currentPatientName}
+        onUploaded={() => setRefreshTick((t) => t + 1)}
+      />
     </div>
   );
 }

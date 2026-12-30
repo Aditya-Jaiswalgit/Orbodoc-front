@@ -137,6 +137,9 @@ export function useAppointmentBooking(
         if (targetClinicId) {
           params.append("clinic_id", targetClinicId);
         }
+        if (consultationMode) {
+          params.append("consultation_mode", consultationMode);
+        }
         const response = await fetch(
           `${API_ROOT}/appointments/slots?${params.toString()}`,
           {
@@ -149,6 +152,17 @@ export function useAppointmentBooking(
         const result = await response.json();
         if (!response.ok || !result?.success) {
           throw new Error(result?.message || "Failed to fetch slots");
+        }
+        const payloadData = result?.data || result;
+        if (payloadData?.is_on_leave || payloadData?.day_closed) {
+          setAvailableSlots([]);
+          setSelectedTime("");
+          toast({
+            title: payloadData.is_on_leave ? "Doctor on leave" : "Doctor unavailable",
+            description: payloadData.message || (payloadData.is_on_leave ? "Doctor is on approved leave on this date." : "Doctor is not scheduled on this day."),
+            variant: "destructive",
+          });
+          return;
         }
         const slots = Array.isArray(result?.data?.slots)
           ? result.data.slots
@@ -179,7 +193,7 @@ export function useAppointmentBooking(
       }
     };
     void fetchSlots();
-  }, [open, selectedDate, selectedDoctor, selectedTime, toast]);
+  }, [consultationMode, open, selectedDate, selectedDoctor, selectedTime, toast]);
 
   useEffect(() => {
     if (!open || !selectedDoctor || !patientId || consultationMode !== "video") {

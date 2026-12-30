@@ -11,6 +11,7 @@ import {
   Globe2,
   IndianRupee,
   Loader2,
+  LocateFixed,
   MapPin,
   MessageSquare,
   Search,
@@ -37,6 +38,10 @@ import { useToast } from "@/hooks/use-toast";
 import { startPatientWalletRecharge } from "@/lib/patientWalletRecharge";
 import { fetchPatientWalletBalance, updatePatientWalletBalance } from "@/lib/patientWalletBalance";
 import { fetchCities, fetchStates } from "@/services/api/auth/signupService";
+import {
+  masterDataService,
+  type DoctorConsultationFeeItem,
+} from "@/services/api/masterDataService";
 import type { IndiaCity, IndiaState } from "@/types/auth/signup";
 
 type MarketplaceDoctor = DoctorOption & {
@@ -51,10 +56,23 @@ type ClinicOption = {
   name: string;
   city?: string;
   state?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  distanceKm?: number | null;
   imageUrl?: string;
   isVerified?: boolean;
   doctors: MarketplaceDoctor[];
 };
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+}
 
 type ProviderDoctorRecord = Record<string, unknown>;
 type ProviderClinicRecord = Record<string, unknown> & {
@@ -169,6 +187,8 @@ export default function PatientConsultationBookingPage() {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState("");
   const [selectedDoctor, setSelectedDoctor] = useState(requestedDoctorId);
+  const [doctorConsultTypes, setDoctorConsultTypes] = useState<DoctorConsultationFeeItem[]>([]);
+  const [selectedConsultTypeId, setSelectedConsultTypeId] = useState<number | null>(null);
   const [doctorSearch, setDoctorSearch] = useState("");
   const [doctorPopoverOpen, setDoctorPopoverOpen] = useState(false);
   const [notes, setNotes] = useState("");
@@ -179,6 +199,9 @@ export default function PatientConsultationBookingPage() {
   const [cities, setCities] = useState<IndiaCity[]>([]);
   const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingUser, setLocatingUser] = useState(false);
+  const [radiusKm, setRadiusKm] = useState("all");
   const [statesLoading, setStatesLoading] = useState(false);
   const [citiesLoading, setCitiesLoading] = useState(false);
   const [selectedClinic, setSelectedClinic] = useState(requestedClinicId);
@@ -275,8 +298,18 @@ export default function PatientConsultationBookingPage() {
         let hasMore = true;
 
         while (hasMore) {
+          const queryParams = new URLSearchParams({
+            category: "clinic",
+            limit: "100",
+            offset: String(offset),
+          });
+          if (userLocation) {
+            queryParams.set("lat", String(userLocation.lat));
+            queryParams.set("lng", String(userLocation.lng));
+            if (radiusKm !== "all") queryParams.set("radius_km", radiusKm);
+          }
           const response = await fetch(
-            `${API_ROOT}/public/providers?category=clinic&limit=100&offset=${offset}`,
+            `${API_ROOT}/public/providers?${queryParams.toString()}`,
           );
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result?.success) {
@@ -318,6 +351,9 @@ export default function PatientConsultationBookingPage() {
               name: clinicName,
               city: clinic.city ? String(clinic.city) : undefined,
               state: clinic.state ? String(clinic.state) : undefined,
+              latitude: clinic.latitude !== null && clinic.latitude !== undefined ? Number(clinic.latitude) : null,
+              longitude: clinic.longitude !== null && clinic.longitude !== undefined ? Number(clinic.longitude) : null,
+              distanceKm: clinic.distance_km !== null && clinic.distance_km !== undefined ? Number(clinic.distance_km) : null,
               imageUrl: clinic.image_url ? String(clinic.image_url) : undefined,
               isVerified: Boolean(clinic.is_verified),
               doctors: clinicDoctors,
@@ -357,7 +393,7 @@ export default function PatientConsultationBookingPage() {
     return () => {
       active = false;
     };
-  }, [requestedClinicId, requestedDoctorId, toast]);
+  }, [radiusKm, requestedClinicId, requestedDoctorId, toast, userLocation]);
 
   useEffect(() => {
     let active = true;
@@ -408,6 +444,9 @@ export default function PatientConsultationBookingPage() {
         if (selectedDoctorInfo?.clinicId) {
           slotParams.append("clinic_id", selectedDoctorInfo.clinicId);
         }
+        if (consultationMode) {
+          slotParams.append("consultation_mode", consultationMode);
+        }
         const slotCacheKey = slotParams.toString();
         const cached = slotCacheRef.current.get(slotCacheKey);
         if (cached && cached.expiresAt > Date.now()) {
@@ -441,6 +480,20 @@ export default function PatientConsultationBookingPage() {
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result?.success) {
           throw new Error(result?.message || "Failed to load time slots");
+        }
+
+        const payloadData = result?.data || result;
+        if (payloadData?.is_on_leave || payloadData?.day_closed) {
+          if (!active) return;
+          setAvailableSlots([]);
+          setSelectedTime("");
+          setSlotsError(
+            payloadData.message ||
+              (payloadData.is_on_leave
+                ? "Doctor is on approved leave on this date."
+                : "Doctor is not available on this day."),
+          );
+          return;
         }
 
         const slots: SlotRecord[] = Array.isArray(result?.data?.slots)
@@ -485,7 +538,7 @@ export default function PatientConsultationBookingPage() {
     return () => {
       active = false;
     };
-  }, [selectedDate, selectedDoctor, selectedDoctorInfo?.clinicId, slotsReloadKey, token]);
+  }, [consultationMode, selectedDate, selectedDoctor, selectedDoctorInfo?.clinicId, slotsReloadKey, token]);
 
   const filteredDoctors = useMemo(() => {
     const query = doctorSearch.trim().toLowerCase();
@@ -498,6 +551,14 @@ export default function PatientConsultationBookingPage() {
     });
   }, [doctorSearch, doctors, selectedClinic]);
 
+  const patientProfileCity = String(
+    (user as { city?: string; city_name?: string } | null)?.city_name ||
+      (user as { city?: string; city_name?: string } | null)?.city ||
+      "",
+  )
+    .trim()
+    .toLowerCase();
+
   const filteredClinics = useMemo(() => {
     const query = clinicSearch.trim().toLowerCase();
     const stateName = states
@@ -506,16 +567,56 @@ export default function PatientConsultationBookingPage() {
     const cityName = cities
       .find((city) => String(city.id) === selectedCity)
       ?.city_name.trim().toLowerCase();
+    const radiusLimit = radiusKm !== "all" ? Number(radiusKm) : null;
 
-    return clinics.filter((clinic) => {
+    const enriched = clinics.map((clinic) => {
+      let computedDistance = clinic.distanceKm ?? null;
+      if (
+        computedDistance === null &&
+        userLocation &&
+        clinic.latitude !== null &&
+        clinic.latitude !== undefined &&
+        clinic.longitude !== null &&
+        clinic.longitude !== undefined
+      ) {
+        computedDistance = haversineKm(
+          userLocation.lat,
+          userLocation.lng,
+          clinic.latitude,
+          clinic.longitude,
+        );
+      }
+      const isSameCity =
+        Boolean(patientProfileCity) &&
+        String(clinic.city || "").trim().toLowerCase() === patientProfileCity;
+      return { ...clinic, distanceKm: computedDistance, isSameCity };
+    });
+
+    const filtered = enriched.filter((clinic) => {
       if (stateName && String(clinic.state || "").trim().toLowerCase() !== stateName) return false;
       if (cityName && String(clinic.city || "").trim().toLowerCase() !== cityName) return false;
+      if (userLocation && radiusLimit !== null && Number.isFinite(radiusLimit)) {
+        if (clinic.distanceKm === null || clinic.distanceKm > radiusLimit) return false;
+      }
       if (!query) return true;
       return [clinic.name, clinic.city, clinic.state].some((value) =>
         String(value || "").toLowerCase().includes(query),
       );
     });
-  }, [cities, clinicSearch, clinics, selectedCity, selectedState, states]);
+
+    if (userLocation) {
+      return filtered.sort((a, b) => {
+        if (a.distanceKm === null && b.distanceKm === null) return 0;
+        if (a.distanceKm === null) return 1;
+        if (b.distanceKm === null) return -1;
+        return a.distanceKm - b.distanceKm;
+      });
+    }
+    if (patientProfileCity) {
+      return filtered.sort((a, b) => Number(b.isSameCity) - Number(a.isSameCity));
+    }
+    return filtered;
+  }, [cities, clinicSearch, clinics, patientProfileCity, radiusKm, selectedCity, selectedState, states, userLocation]);
 
   const slotLabelMap = useMemo(
     () =>
@@ -558,6 +659,40 @@ export default function PatientConsultationBookingPage() {
   const selectedClinicInfo = clinics.find(
     (clinic) => clinic.id === selectedClinic,
   );
+  useEffect(() => {
+    if (!bookingModalOpen || !selectedDoctor || !token) {
+      setDoctorConsultTypes([]);
+      setSelectedConsultTypeId(null);
+      return;
+    }
+    let cancelled = false;
+    masterDataService
+      .getDoctorConsultationFees({
+        doctorId: selectedDoctor,
+        clinicId: selectedDoctorInfo?.clinicId || null,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.items) ? res.items : [];
+        setDoctorConsultTypes(list);
+        setSelectedConsultTypeId((prev) =>
+          prev && list.some((i) => i.consultation_type_id === prev)
+            ? prev
+            : list[0]?.consultation_type_id ?? null,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setDoctorConsultTypes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingModalOpen, selectedDoctor, selectedDoctorInfo?.clinicId, token]);
+
+  const selectedConsultType = doctorConsultTypes.find(
+    (c) => c.consultation_type_id === selectedConsultTypeId,
+  );
+
   const bookingStep = !selectedClinic ? 1 : !selectedDoctor ? 2 : 3;
 
   const clearProviderSelection = () => {
@@ -583,7 +718,47 @@ export default function PatientConsultationBookingPage() {
     setSelectedState("");
     setSelectedCity("");
     setClinicSearch("");
+    setUserLocation(null);
+    setRadiusKm("all");
     clearProviderSelection();
+  };
+
+  const handleUseMyLocation = () => {
+    if (userLocation) {
+      setUserLocation(null);
+      setRadiusKm("all");
+      return;
+    }
+    if (!navigator.geolocation) {
+      toast({
+        title: "Location unavailable",
+        description: "Your browser does not support GPS location.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setLocatingUser(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setSelectedState("");
+        setSelectedCity("");
+        setLocatingUser(false);
+        toast({
+          title: "Nearby clinics sorted",
+          description: "Showing clinics closest to your location first.",
+        });
+      },
+      (err) => {
+        setLocatingUser(false);
+        toast({
+          title: "Location permission denied",
+          description: err.message || "You can still filter by state and city.",
+          variant: "destructive",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   };
 
   const toggleClinicSelection = (clinicId: string) => {
@@ -660,7 +835,8 @@ export default function PatientConsultationBookingPage() {
           appointment_date: format(selectedDate, "yyyy-MM-dd"),
           appointment_time: selectedTime,
           consultation_mode: consultationMode,
-          duration_minutes: 30,
+          consultation_type_id: selectedConsultTypeId || undefined,
+          duration_minutes: selectedConsultType?.duration_min || 30,
           booking_source: "patient_app",
           reason: symptoms.trim() || null,
           symptoms,
@@ -814,7 +990,23 @@ export default function PatientConsultationBookingPage() {
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-700 text-white shadow-[0_8px_18px_-10px_rgba(15,118,110,0.9)]"><Globe2 className="h-4 w-4" /></span>
                     <div><p className="text-sm font-semibold text-slate-900">Find care near you</p><p className="text-xs text-slate-500">Choose a location or search by clinic name</p></div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      permissionIgnore
+                      variant="outline"
+                      size="sm"
+                      disabled={locatingUser}
+                      onClick={handleUseMyLocation}
+                      className={`h-8 gap-1.5 rounded-full text-xs font-semibold ${
+                        userLocation
+                          ? "border-teal-600 bg-teal-600 text-white hover:bg-teal-700 hover:text-white"
+                          : "border-teal-200 bg-white text-teal-700 hover:bg-teal-50"
+                      }`}
+                    >
+                      {locatingUser ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+                      {userLocation ? "Near Me: On" : "Use My Location"}
+                    </Button>
                     <span className="rounded-full border border-teal-100 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">{filteredClinics.length} clinics found</span>
                     <button
                       type="button"
@@ -822,7 +1014,9 @@ export default function PatientConsultationBookingPage() {
                       disabled={
                         !selectedState &&
                         !selectedCity &&
-                        !clinicSearch.trim()
+                        !clinicSearch.trim() &&
+                        !userLocation &&
+                        radiusKm === "all"
                       }
                       aria-label="Clear location filters"
                       title="Clear filters"
@@ -833,7 +1027,7 @@ export default function PatientConsultationBookingPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2 lg:grid-cols-3" aria-label="Filter clinics by location">
+                <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2 lg:grid-cols-4" aria-label="Filter clinics by location">
                   <div className="min-w-0 space-y-1">
                     <Label className="px-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">State</Label>
                     <LocationDropdown
@@ -858,6 +1052,23 @@ export default function PatientConsultationBookingPage() {
                       loading={citiesLoading}
                       loadingLabel="Loading cities..."
                     />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor="radius-filter" className="px-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">Radius</Label>
+                    <select
+                      id="radius-filter"
+                      value={radiusKm}
+                      disabled={!userLocation}
+                      onChange={(event) => setRadiusKm(event.target.value)}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="all">{userLocation ? "All distances (Nearest first)" : "Enable GPS first"}</option>
+                      <option value="2">Within 2 km</option>
+                      <option value="5">Within 5 km</option>
+                      <option value="10">Within 10 km</option>
+                      <option value="25">Within 25 km</option>
+                      <option value="50">Within 50 km</option>
+                    </select>
                   </div>
                   <div className="min-w-0 space-y-1">
                     <Label htmlFor="clinic-search" className="px-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">Clinic search</Label>
@@ -893,12 +1104,32 @@ export default function PatientConsultationBookingPage() {
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1 truncate text-sm font-semibold text-slate-900">{clinic.name}{clinic.isVerified ? <BadgeCheck className="h-4 w-4 shrink-0 text-teal-600" /> : null}</span>
                             <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin className="h-3 w-3 shrink-0" />{[clinic.city, clinic.state].filter(Boolean).join(", ") || "Location unavailable"}</span>
-                            <span className="mt-1 block text-xs font-medium text-teal-700">{clinic.doctors.length} doctor{clinic.doctors.length === 1 ? "" : "s"}</span>
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-teal-700">
+                              <span>{clinic.doctors.length} doctor{clinic.doctors.length === 1 ? "" : "s"}</span>
+                              {clinic.distanceKm !== null && clinic.distanceKm !== undefined ? (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                                  {clinic.distanceKm} km away
+                                </span>
+                              ) : clinic.isSameCity ? (
+                                <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-200">
+                                  Same City
+                                </span>
+                              ) : null}
+                            </span>
                           </span>
                           {active ? <Check className="h-4 w-4 shrink-0 text-teal-600" /> : null}
                         </button>
                       );
-                    }) : <div className="p-8 text-center text-sm text-muted-foreground">No clinic found.</div>}
+                    }) : (
+                      <div className="space-y-2 p-8 text-center text-sm text-muted-foreground">
+                        <p>{userLocation && radiusKm !== "all" ? `No clinics found within ${radiusKm} km with saved GPS location.` : "No clinic found."}</p>
+                        {userLocation && radiusKm !== "all" ? (
+                          <button type="button" onClick={() => setRadiusKm("all")} className="text-xs font-semibold text-teal-700 underline">
+                            Show all clinics
+                          </button>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 </aside>
 
@@ -984,6 +1215,42 @@ export default function PatientConsultationBookingPage() {
               setSymptoms={setSymptoms}
               slotLabelMap={slotLabelMap}
               symptoms={symptoms}
+              visitTypeSlot={
+                doctorConsultTypes.length > 0 ? (
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <Label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Visit Type
+                      </Label>
+                      {selectedConsultType ? (
+                        <span className="text-xs font-semibold text-teal-700">
+                          Fee: {Number(selectedConsultType.fee) === 0 ? "Free" : formatMoney(Number(selectedConsultType.fee))}
+                          {selectedConsultType.duration_min ? ` · ${selectedConsultType.duration_min} min` : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {doctorConsultTypes.map((ct) => {
+                        const active = ct.consultation_type_id === selectedConsultTypeId;
+                        return (
+                          <button
+                            key={ct.consultation_type_id}
+                            type="button"
+                            onClick={() => setSelectedConsultTypeId(ct.consultation_type_id)}
+                            className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                              active
+                                ? "border-teal-600 bg-teal-600 text-white shadow-sm"
+                                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-300 hover:bg-teal-50"
+                            }`}
+                          >
+                            {ct.name} · {Number(ct.fee) === 0 ? "Free" : `₹${Number(ct.fee).toLocaleString("en-IN")}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null
+              }
             />
 
             {consultationMode === "video" ? (

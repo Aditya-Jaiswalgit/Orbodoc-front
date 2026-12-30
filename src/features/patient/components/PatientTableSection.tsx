@@ -18,6 +18,7 @@ interface PatientTableSectionProps {
   onMedicalHistory: (patient: PatientForTable) => void;
   onConsultation: (patient: PatientForTable) => void;
   onPrescription: (patient: PatientForTable) => void;
+  onReferPatient: (patient: PatientForTable) => void;
   onStatusChange: (patient: PatientForTable, newStatus: "Active" | "Inactive") => void;
   onLimitChange: (limit: number) => void;
   onPageChange: (page: number) => void;

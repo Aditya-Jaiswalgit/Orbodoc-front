@@ -63,6 +63,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { SearchableDropdown } from "@/components/landing/doctorSearch";
+import {
+  masterDataService,
+  type MasterDataItem,
+} from "@/services/api/masterDataService";
 import {
   Receipt,
   Plus,
@@ -86,6 +91,7 @@ import {
   ChevronsRight,
   Eye,
   Search,
+  Tag,
 } from "lucide-react";
 import { RefreshButton } from "@/components/common/RefreshButton";
 import { format } from "date-fns";
@@ -106,6 +112,9 @@ import {
 
 interface BillItem {
   id?: string | number;
+  service_id?: number | null;
+  billing_category_id?: number | null;
+  billing_category_name?: string | null;
   service_name: string;
   service_code: string;
   quantity: number;
@@ -352,6 +361,9 @@ export default function TreatmentBills() {
   const billInvoiceRef = useRef<HTMLDivElement>(null);
 
   const [itemInput, setItemInput] = useState<BillItem>({
+    service_id: null,
+    billing_category_id: null,
+    billing_category_name: null,
     service_name: "",
     service_code: "",
     quantity: 1,
@@ -360,6 +372,27 @@ export default function TreatmentBills() {
     tax_pct: 0,
     total_price: 0,
   });
+  const [serviceCatalog, setServiceCatalog] = useState<MasterDataItem[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState("");
+
+  useEffect(() => {
+    if (!billModalOpen) return;
+    let cancelled = false;
+    const loadServices = async () => {
+      try {
+        const list = await masterDataService.list("services", {
+          clinicId: Number.isFinite(resolvedClinicId) ? resolvedClinicId : null,
+        });
+        if (!cancelled) setServiceCatalog(list);
+      } catch {
+        // Non-blocking fallback when user lacks master_data read permission
+      }
+    };
+    void loadServices();
+    return () => {
+      cancelled = true;
+    };
+  }, [billModalOpen, resolvedClinicId]);
 
   const [paymentInput, setPaymentInput] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -804,6 +837,9 @@ export default function TreatmentBills() {
       setBillFormErrors((prev) => ({ ...prev, amount: undefined }));
     }
     setItemInput({
+      service_id: null,
+      billing_category_id: null,
+      billing_category_name: null,
       service_name: "",
       service_code: "",
       quantity: 1,
@@ -812,6 +848,7 @@ export default function TreatmentBills() {
       tax_pct: 0,
       total_price: 0,
     });
+    setSelectedServiceId("");
     toast({ title: "Success", description: "Service item added" });
   };
 
@@ -842,6 +879,9 @@ export default function TreatmentBills() {
       items: [],
     });
     setItemInput({
+      service_id: null,
+      billing_category_id: null,
+      billing_category_name: null,
       service_name: "",
       service_code: "",
       quantity: 1,
@@ -850,6 +890,7 @@ export default function TreatmentBills() {
       tax_pct: 0,
       total_price: 0,
     });
+    setSelectedServiceId("");
     setPatientSearchTerm("");
     setAppointmentSearchTerm("");
     setShowPatientResults(false);
@@ -2721,6 +2762,38 @@ export default function TreatmentBills() {
                         New Service Item
                       </p>
                     </div>
+                    {serviceCatalog.length > 0 && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-slate-600">
+                          Select from Service Catalog (Optional)
+                        </Label>
+                        <SearchableDropdown
+                          value={selectedServiceId}
+                          options={serviceCatalog.map((s) => ({
+                            value: String(s.id),
+                            label: `${s.name} · ₹${Number(s.default_price || 0).toLocaleString("en-IN")}${s.billing_category_name ? ` (${s.billing_category_name})` : ""}`,
+                          }))}
+                          placeholder="Choose a saved service to auto-fill rate & tax..."
+                          searchPlaceholder="Search services or category..."
+                          icon={Tag}
+                          onChange={(val) => {
+                            setSelectedServiceId(val);
+                            const svc = serviceCatalog.find((s) => String(s.id) === val);
+                            if (!svc) return;
+                            setItemInput((prev) => ({
+                              ...prev,
+                              service_id: svc.id,
+                              billing_category_id: svc.billing_category_id ?? null,
+                              billing_category_name: svc.billing_category_name ?? null,
+                              service_name: svc.name,
+                              service_code: svc.service_code || "",
+                              unit_price: Number(svc.default_price || 0),
+                              tax_pct: Number(svc.tax_percent || 0),
+                            }));
+                          }}
+                        />
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
                       <div className="space-y-1.5 lg:col-span-2">
                         <Label className="text-xs font-medium text-slate-600">
@@ -2860,6 +2933,11 @@ export default function TreatmentBills() {
                               <p className="break-words text-sm font-semibold text-slate-900">
                                 {item.service_name}
                               </p>
+                              {item.billing_category_name && (
+                                <span className="mt-0.5 inline-block rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">
+                                  {item.billing_category_name}
+                                </span>
+                              )}
                               <p className="mt-1 text-xs text-slate-500">
                                 {item.service_code || "No service code"}
                               </p>
@@ -2915,7 +2993,16 @@ export default function TreatmentBills() {
                         <TableBody>
                           {billFormData.items.map((item, index) => (
                             <TableRow key={index}>
-                              <TableCell>{item.service_name}</TableCell>
+                              <TableCell>
+                                <div>
+                                  <span>{item.service_name}</span>
+                                  {item.billing_category_name && (
+                                    <span className="ml-2 inline-block rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-medium text-teal-700">
+                                      {item.billing_category_name}
+                                    </span>
+                                  )}
+                                </div>
+                              </TableCell>
                               <TableCell>{item.service_code}</TableCell>
                               <TableCell>{item.quantity}</TableCell>
                               <TableCell>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { AlertCircle, Calendar as CalendarIcon, IndianRupee, Wallet } from "lucide-react";
 
@@ -17,6 +17,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import {
+  masterDataService,
+  type DoctorConsultationFeeItem,
+} from "@/services/api/masterDataService";
 
 interface BookAppointmentDialogProps {
   open: boolean;
@@ -42,6 +46,42 @@ export function BookAppointmentDialog({
   const [rechargeReference, setRechargeReference] = useState("");
   const [rechargeSaving, setRechargeSaving] = useState(false);
   const [patientPhotoFile, setPatientPhotoFile] = useState<File | null>(null);
+  const [consultTypes, setConsultTypes] = useState<DoctorConsultationFeeItem[]>([]);
+  const [selectedConsultTypeId, setSelectedConsultTypeId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!open || !booking.selectedDoctor) {
+      setConsultTypes([]);
+      setSelectedConsultTypeId(null);
+      return;
+    }
+    let cancelled = false;
+    masterDataService
+      .getDoctorConsultationFees({
+        doctorId: booking.selectedDoctor,
+        clinicId: clinicId || null,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res?.items) ? res.items : [];
+        setConsultTypes(list);
+        setSelectedConsultTypeId((prev) =>
+          prev && list.some((i) => i.consultation_type_id === prev)
+            ? prev
+            : list[0]?.consultation_type_id ?? null,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setConsultTypes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, booking.selectedDoctor, clinicId]);
+
+  const selectedConsultType = consultTypes.find(
+    (c) => c.consultation_type_id === selectedConsultTypeId,
+  );
   const [fieldErrors, setFieldErrors] = useState<{
     selectedDoctor?: string;
     selectedDate?: string;
@@ -137,6 +177,8 @@ export function BookAppointmentDialog({
       appointmentDate: booking.selectedDate,
       appointmentTime: booking.selectedTime,
       consultationMode: booking.consultationMode,
+      consultationTypeId: selectedConsultTypeId || null,
+      durationMinutes: selectedConsultType?.duration_min || 30,
       doctorId: booking.selectedDoctor,
       notes: booking.notes,
       patientId: patient.id,
@@ -182,6 +224,50 @@ export function BookAppointmentDialog({
             fieldErrors={fieldErrors}
             patientPhotoFile={patientPhotoFile}
             setPatientPhotoFile={setPatientPhotoFile}
+            visitTypeSlot={
+              consultTypes.length > 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <Label className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Consultation / Visit Type
+                    </Label>
+                    {selectedConsultType ? (
+                      <span className="text-xs font-semibold text-teal-700">
+                        Fee:{" "}
+                        {Number(selectedConsultType.fee) === 0
+                          ? "Free"
+                          : `₹${Number(selectedConsultType.fee).toLocaleString("en-IN")}`}
+                        {selectedConsultType.duration_min
+                          ? ` · ${selectedConsultType.duration_min} min`
+                          : ""}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {consultTypes.map((ct) => {
+                      const active = ct.consultation_type_id === selectedConsultTypeId;
+                      return (
+                        <button
+                          key={ct.consultation_type_id}
+                          type="button"
+                          onClick={() => setSelectedConsultTypeId(ct.consultation_type_id)}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                            active
+                              ? "border-teal-600 bg-teal-600 text-white shadow-sm"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50"
+                          }`}
+                        >
+                          {ct.name} ·{" "}
+                          {Number(ct.fee) === 0
+                            ? "Free"
+                            : `₹${Number(ct.fee).toLocaleString("en-IN")}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null
+            }
             setSelectedDoctor={(value) => {
               setFieldErrors((current) => ({ ...current, selectedDoctor: undefined }));
               booking.setSelectedDoctor(value);

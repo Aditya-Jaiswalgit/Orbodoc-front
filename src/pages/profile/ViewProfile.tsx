@@ -4,6 +4,8 @@ import { ProfileFormCard } from "@/pages/profile/view-profile/ProfileFormCard";
 import { ProfileHeader } from "@/pages/profile/view-profile/ProfileHeader";
 import { ProfileSummaryCard } from "@/pages/profile/view-profile/ProfileSummaryCard";
 import { useViewProfile } from "@/pages/profile/view-profile/useViewProfile";
+import { PatientDocumentsCard } from "@/components/patients/PatientDocumentsCard";
+import { DoctorConsultationFeesCard } from "@/components/doctors/DoctorConsultationFeesCard";
 
 export default function ViewProfile() {
   const profile = useViewProfile();
@@ -85,6 +87,25 @@ export default function ViewProfile() {
             states={profile.states}
           /> : null}
         </div>
+
+        {profile.isPatientRole && profile.profileData?.id ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <PatientDocumentsCard
+              patientId={profile.profileData.id}
+              patientName={String(profile.profileData.full_name || "Patient")}
+              title="My Medical History, Prescriptions & Reports"
+            />
+          </div>
+        ) : null}
+
+        {(profile.isDoctorRole || profile.isIndependentDoctor || Number(profile.profileData?.is_doctor || 0) === 1) &&
+        profile.profileData?.id ? (
+          <DoctorConsultationFeesCard
+            doctorId={profile.profileData.id}
+            clinicId={profile.profileData?.clinic_id ?? null}
+            baseFee={profile.profileData?.consultation_fee ?? 0}
+          />
+        ) : null}
 
       </div>
     </DashboardLayout>

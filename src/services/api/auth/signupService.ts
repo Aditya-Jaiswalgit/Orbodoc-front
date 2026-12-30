@@ -29,6 +29,15 @@ export async function fetchStates(countryId?: string) {
   return Array.isArray(result?.data) ? result.data : [];
 }
 
+export async function fetchFacilityCategories(entityType: "clinic" | "hospital") {
+  const response = await fetch(
+    `${API_ROOT}/master-data/facility-categories?entity_type=${encodeURIComponent(entityType)}`,
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result?.message || "Failed to load facility categories");
+  return Array.isArray(result?.data) ? result.data : [];
+}
+
 export async function fetchCities(stateId: string) {
   const response = await fetch(
     `${API_ROOT}/location/cities/${encodeURIComponent(stateId)}`,

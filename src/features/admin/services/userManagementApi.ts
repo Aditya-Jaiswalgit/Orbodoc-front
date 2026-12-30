@@ -4,12 +4,18 @@ export type ApiUser = {
   id: string;
   clinic_id?: string | null;
   clinic_name?: string | null;
+  employee_code?: string | null;
   email: string;
   role: string;
   full_name: string;
   phone: string | null;
   address?: string | null;
   department?: string | null;
+  department_id?: number | null;
+  department_name?: string | null;
+  designation_id?: number | null;
+  designation_name?: string | null;
+  department_ids?: number[];
   specialization?: string | null;
   qualification?: string | null;
   registration_number?: string | null;
@@ -33,12 +39,18 @@ type StaffApiRow = {
   id?: unknown;
   clinic_id?: unknown;
   clinic_name?: unknown;
+  employee_code?: unknown;
   email?: unknown;
   role_name?: unknown;
   full_name?: unknown;
   phone?: unknown;
   address?: unknown;
   department?: unknown;
+  department_id?: unknown;
+  department_name?: unknown;
+  designation_id?: unknown;
+  designation_name?: unknown;
+  department_ids?: unknown;
   specialization?: unknown;
   qualification?: unknown;
   registration_number?: unknown;
@@ -78,12 +90,18 @@ function mapStaffRowToApiUser(item: StaffApiRow, fallbackRoleName = ""): ApiUser
     id: String(item.id ?? ""),
     clinic_id: item.clinic_id == null ? null : String(item.clinic_id),
     clinic_name: item.clinic_name == null ? null : String(item.clinic_name),
+    employee_code: item.employee_code == null ? null : String(item.employee_code),
     email: String(item.email ?? ""),
     role: String(item.role_name ?? fallbackRoleName ?? ""),
     full_name: String(item.full_name ?? ""),
     phone: item.phone == null ? null : String(item.phone),
     address: item.address == null ? null : String(item.address),
     department: item.department == null ? null : String(item.department),
+    department_id: item.department_id == null ? null : Number(item.department_id),
+    department_name: item.department_name == null ? null : String(item.department_name),
+    designation_id: item.designation_id == null ? null : Number(item.designation_id),
+    designation_name: item.designation_name == null ? null : String(item.designation_name),
+    department_ids: Array.isArray(item.department_ids) ? item.department_ids.map(Number).filter((n) => n > 0) : [],
     specialization:
       item.specialization == null ? null : String(item.specialization),
     qualification:
@@ -198,6 +216,7 @@ export async function fetchStaffUsers(options?: {
 
 export async function createClinicUser(payload: {
   clinic_id?: string | number | null;
+  employee_code?: string | null;
   email: string;
   password: string;
   role: string;
@@ -206,6 +225,9 @@ export async function createClinicUser(payload: {
   phone?: string | null;
   address?: string | null;
   department?: string | null;
+  department_id?: number | null;
+  designation_id?: number | null;
+  department_ids?: number[];
   specialization?: string | null;
   qualification?: string | null;
   registration_number?: string | null;
@@ -219,6 +241,7 @@ export async function createClinicUser(payload: {
       method: "POST",
       body: JSON.stringify({
         clinic_id: payload.clinic_id ?? undefined,
+        employee_code: payload.employee_code ?? null,
         email: payload.email.trim(),
         password: payload.password,
         role_id: Number(payload.role_id),
@@ -226,6 +249,9 @@ export async function createClinicUser(payload: {
         phone: payload.phone ?? null,
         address: payload.address ?? null,
         department: payload.department ?? null,
+        department_id: payload.department_id ?? null,
+        designation_id: payload.designation_id ?? null,
+        department_ids: payload.department_ids ?? [],
         specialization: payload.specialization ?? null,
         qualification: payload.qualification ?? null,
         registration_number: payload.registration_number ?? null,
@@ -279,11 +305,15 @@ export async function updateClinicUser(
   userId: string,
   payload: {
     role_id?: string | number;
+    employee_code?: string | null;
     full_name?: string;
     email?: string;
     phone?: string | null;
     address?: string | null;
     department?: string | null;
+    department_id?: number | null;
+    designation_id?: number | null;
+    department_ids?: number[];
     specialization?: string | null;
     qualification?: string | null;
     registration_number?: string | null;
@@ -296,11 +326,15 @@ export async function updateClinicUser(
 ) {
   const body = JSON.stringify({
     role_id: payload.role_id == null ? undefined : Number(payload.role_id),
+    employee_code: payload.employee_code ?? null,
     full_name: payload.full_name,
     email: payload.email,
     phone: payload.phone ?? null,
     address: payload.address ?? null,
     department: payload.department ?? null,
+    department_id: payload.department_id ?? null,
+    designation_id: payload.designation_id ?? null,
+    department_ids: payload.department_ids ?? [],
     specialization: payload.specialization ?? null,
     qualification: payload.qualification ?? null,
     registration_number: payload.registration_number ?? null,
@@ -322,10 +356,16 @@ export async function updateClinicUser(
   const staff = response?.staff ?? {};
   return {
     full_name: staff.full_name,
+    employee_code: staff.employee_code,
     email: staff.email,
     phone: staff.phone,
     address: staff.address,
     department: staff.department,
+    department_id: staff.department_id == null ? null : Number(staff.department_id),
+    department_name: staff.department_name ?? null,
+    designation_id: staff.designation_id == null ? null : Number(staff.designation_id),
+    designation_name: staff.designation_name ?? null,
+    department_ids: Array.isArray(staff.department_ids) ? staff.department_ids.map(Number).filter((n: number) => n > 0) : [],
     specialization: staff.specialization,
     qualification: staff.qualification,
     registration_number: staff.registration_number,
@@ -352,12 +392,18 @@ export async function fetchStaffById(userId: string) {
     id: String(staff.id ?? userId),
     clinic_id: staff.clinic_id == null ? null : String(staff.clinic_id),
     clinic_name: staff.clinic_name == null ? null : String(staff.clinic_name),
+    employee_code: staff.employee_code == null ? null : String(staff.employee_code),
     email: String(staff.email ?? ""),
     role: String(staff.role_name ?? ""),
     full_name: String(staff.full_name ?? ""),
     phone: staff.phone == null ? null : String(staff.phone),
     address: staff.address == null ? null : String(staff.address),
     department: staff.department == null ? null : String(staff.department),
+    department_id: staff.department_id == null ? null : Number(staff.department_id),
+    department_name: staff.department_name == null ? null : String(staff.department_name),
+    designation_id: staff.designation_id == null ? null : Number(staff.designation_id),
+    designation_name: staff.designation_name == null ? null : String(staff.designation_name),
+    department_ids: Array.isArray(staff.department_ids) ? staff.department_ids.map(Number).filter((n: number) => n > 0) : [],
     specialization:
       staff.specialization == null ? null : String(staff.specialization),
     qualification:

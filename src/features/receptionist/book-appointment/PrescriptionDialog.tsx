@@ -77,6 +77,7 @@ type PrescriptionDialogProps = {
   prescriptionLoading: boolean;
   patientPhotoFile?: File | null;
   setPatientPhotoFile?: (file: File | null) => void;
+  clinicalSlot?: React.ReactNode;
 };
 
 export function PrescriptionDialog(props: PrescriptionDialogProps) {
@@ -487,6 +488,7 @@ export function PrescriptionDialog(props: PrescriptionDialogProps) {
           data-prescription-form
           className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-2.5 sm:space-y-5 sm:p-6"
         >
+          {props.clinicalSlot}
           <section className="rounded-xl border bg-white p-3 shadow-sm sm:rounded-2xl sm:p-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

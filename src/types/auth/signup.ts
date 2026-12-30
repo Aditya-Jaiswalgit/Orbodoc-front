@@ -24,6 +24,10 @@ export type RegistrationForm = {
   clinic_address: string;
   clinic_city: string;
   clinic_state: string;
+  facility_category?: string;
+  registration_number?: string;
+  accreditation_number?: string;
+  bed_capacity?: string;
   owner_name: string;
   owner_email: string;
   owner_phone: string;

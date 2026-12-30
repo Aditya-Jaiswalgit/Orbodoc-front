@@ -88,6 +88,7 @@ type AppointmentFieldsProps = {
   symptoms: string;
   hideDoctorSelector?: boolean;
   compact?: boolean;
+  visitTypeSlot?: React.ReactNode;
 };
 
 export function AppointmentFields(props: AppointmentFieldsProps) {
@@ -180,7 +181,7 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
             <p className="text-xs text-muted-foreground">
               Specialization: {props.selectedDoctorInfo.department}
             </p>
-            {showConsultationFee ? (
+            {showConsultationFee && !props.visitTypeSlot ? (
               <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <IndianRupee className="h-4 w-4 text-primary" />
@@ -227,6 +228,12 @@ export function AppointmentFields(props: AppointmentFieldsProps) {
           </SelectContent>
         </Select>
       </div>
+
+      {props.visitTypeSlot ? (
+        <div className={cn(!props.compact && "md:col-span-2")}>
+          {props.visitTypeSlot}
+        </div>
+      ) : null}
 
       <div className="space-y-1.5">
         <Label className="flex items-center gap-1.5 text-sm">

@@ -3,13 +3,17 @@ import {
   Bell,
   Building2,
   Calendar,
+  CalendarCheck2,
   CreditCard,
+  Database,
   LayoutDashboard,
   PackageOpen,
   Pill,
   Settings,
   Shield,
+  Share2,
   TestTube,
+  Ticket,
   UserCheck,
   UserCog,
   UserPlus,
@@ -64,7 +68,9 @@ const userRoleManagement = {
 
 const sharedClinicNav = [
   { label: "Patients", href: "/patients", icon: Users, objectName: "patients" },
+  { label: "Referrals", href: "/referrals", icon: Share2, objectName: "referrals" },
   { label: "Appointments", href: "/appointments", icon: Calendar, objectName: "appointments" },
+  { label: "OPD Queue", href: "/opd-queue", icon: Ticket, objectName: "opd_queue" },
   { label: "Video Services", href: "/video-services", icon: Video, objectName: "video service" },
   { label: "Treatment Billing", href: "/billing/treatment", icon: CreditCard, objectName: "treatment_bills" },
   { label: "Medicine Billing", href: "/billing/medicine", icon: CreditCard, objectName: "medicine_bills" },
@@ -79,18 +85,22 @@ const clinicAdminNav: NavConfig = [
   { label: "Clinic Management", href: "/clinics", icon: Building2, objectName: "clinics" },
   ...sharedClinicNav,
   { label: "Notifications", href: "/admin/notifications", icon: Bell, objectName: "notifications" },
+  { label: "Master Data", href: "/admin/master-data", icon: Database, objectName: "master_data" },
+  { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
   userRoleManagement,
 ];
 
 const doctorNav: NavConfig = [
   { label: "Doctor Dashboard", href: roleDashboardPath.doctor, icon: LayoutDashboard },
   ...sharedClinicNav,
+  { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
   { label: "Notifications", href: "/admin/notifications", icon: Bell, objectName: "notifications" },
 ];
 
 const receptionistNav: NavConfig = [
   { label: "Reception Dashboard", href: roleDashboardPath.receptionist, icon: LayoutDashboard },
   ...sharedClinicNav,
+  { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
 ];
 
 const roleSimpleNav: Record<
@@ -102,12 +112,15 @@ const roleSimpleNav: Record<
     { label: "Clinic Management", href: "/clinics", icon: Settings, objectName: "clinics" },
     userRoleManagement,
     { label: "Subscription Plans", href: "/admin/subscription-plans", icon: PackageOpen },
+    { label: "Master Data", href: "/admin/master-data", icon: Database, objectName: "master_data" },
+  { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
     { label: "Pending Doctor Approvals", href: "/admin/pending-doctor-approvals", icon: UserCheck },
   ],
   pharmacist: [
     { label: "Pharmacist Dashboard", href: roleDashboardPath.pharmacist, icon: LayoutDashboard },
     { label: "Medicine Billing", href: "/billing/medicine", icon: CreditCard, objectName: "medicine_bills" },
     { label: "Medicines", href: "/medicines", icon: Pill, objectName: "medicines" },
+    { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
   ],
   lab_technician: [
     { label: "Lab Dashboard", href: roleDashboardPath.lab_technician, icon: LayoutDashboard },
@@ -130,18 +143,22 @@ const roleSimpleNav: Record<
   icon: Bell,
   objectName: "notifications",
 },
+    { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
   ],
   accountant: [
     { label: "Accounts Dashboard", href: roleDashboardPath.accountant, icon: LayoutDashboard },
     { label: "Treatment Billing", href: "/billing/treatment", icon: CreditCard, objectName: "treatment_bills" },
     { label: "Medicine Billing", href: "/billing/medicine", icon: CreditCard, objectName: "medicine_bills" },
     { label: "Medicines", href: "/medicines", icon: Pill, objectName: "medicines" },
+    { label: "Leaves & Attendance", href: "/leaves-attendance", icon: CalendarCheck2, objectName: "leaves_attendance" },
   ],
   patient: [
     { label: "Patient Dashboard", href: roleDashboardPath.patient, icon: LayoutDashboard },
     { label: "Book Appointment", href: "/book-consultation?mode=in_person", icon: Calendar, objectName: "appointments" },
     { label: "Patients", href: "/patients", icon: Users, objectName: "patients" },
+    { label: "My Referrals", href: "/referrals", icon: Share2, objectName: "referrals" },
     { label: "Appointments", href: "/appointments", icon: Calendar, objectName: "appointments" },
+  { label: "OPD Queue", href: "/opd-queue", icon: Ticket, objectName: "opd_queue" },
     { label: "Treatment Billing", href: "/billing/treatment", icon: CreditCard, objectName: "treatment_bills" },
     { label: "Medicine Billing", href: "/billing/medicine", icon: CreditCard, objectName: "medicine_bills" },
     { label: "Video Services", href: "/patient/video-services", icon: Video, objectName: "video service" },

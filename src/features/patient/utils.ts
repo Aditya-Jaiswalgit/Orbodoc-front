@@ -25,6 +25,7 @@ export const transformPatient = (apiPatient: ApiPatient): PatientForTable => {
     patientCode:
       String(apiPatient.patient_code ?? "").trim() ||
       `PT-${patientId.slice(0, 8)}`,
+    uhid: String(apiPatient.uhid ?? "").trim() || undefined,
     firstName: fullName,
     email: String(apiPatient.email ?? ""),
     phone: String(apiPatient.phone ?? ""),

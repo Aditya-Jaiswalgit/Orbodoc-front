@@ -26,6 +26,10 @@ export function getNotificationDestination(
   const role = String(context.role || "").trim().toLowerCase();
   const isOwnEntity = entityId != null && context.currentUserId != null && String(entityId) === String(context.currentUserId);
 
+  if (["referral", "referrals"].includes(entityType)) return withEntity("/referrals", "referralId", entityId);
+  if (["doctor_leave", "staff_leave", "leave", "leaves", "leave_request"].includes(entityType)) {
+    return withEntity("/leaves-attendance?tab=leaves", "leaveId", entityId);
+  }
   if (["appointment", "appointments"].includes(entityType)) return withEntity("/appointments", "appointmentId", entityId);
   if (["patient", "patients"].includes(entityType)) {
     return role === "patient" || isOwnEntity ? "/profile" : withEntity("/patients", "patientId", entityId);
@@ -40,6 +44,23 @@ export function getNotificationDestination(
   if (["subscription", "subscription_plan", "plan"].includes(entityType)) return withEntity("/admin/subscription-plans", "planId", entityId);
 
   const text = `${notification.not_cat_name || ""} ${notification.title || ""} ${notification.message || ""}`.toLowerCase();
+  if (
+    text.includes("referral") ||
+    text.includes("referred") ||
+    text.includes("shared records") ||
+    text.includes("shared their medical records") ||
+    text.includes("shared your medical records") ||
+    text.includes("self-shared")
+  ) {
+    return "/referrals";
+  }
+  if (
+    text.includes("leave request") ||
+    (text.includes("requested") && text.includes("leave")) ||
+    (text.includes("leave (") && (text.includes("approved") || text.includes("rejected")))
+  ) {
+    return "/leaves-attendance?tab=leaves";
+  }
   if (text.includes("appointment")) return "/appointments";
   if (text.includes("patient")) return role === "patient" ? "/profile" : "/patients";
   if (text.includes("profile") || text.includes("password")) return "/profile";

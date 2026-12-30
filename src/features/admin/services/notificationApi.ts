@@ -100,13 +100,13 @@ export async function fetchUnreadCount() {
 
 export async function markNotificationAsRead(receiverId: number) {
   return apiRequest<unknown>(`/notifications/${receiverId}/read`, {
-    method: "PATCH",
+    method: "PUT",
   });
 }
 
 export async function markAllNotificationsAsRead() {
   return apiRequest<{ markedCount: number }>("/notifications/mark-all-read", {
-    method: "PATCH",
+    method: "PUT",
   });
 }
 

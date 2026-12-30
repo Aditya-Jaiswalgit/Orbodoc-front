@@ -32,6 +32,10 @@ const defaultRegistrationForm: RegistrationForm = {
   clinic_address: "",
   clinic_city: "",
   clinic_state: "",
+  facility_category: "",
+  registration_number: "",
+  accreditation_number: "",
+  bed_capacity: "",
   owner_name: "",
   owner_email: "",
   owner_phone: "",
@@ -51,13 +55,16 @@ export function useSignupPage() {
   const { loginStaff, loginPatient } = useAuth();
   const pricingSource = useMemo(() => {
     const params = new URLSearchParams(location.search);
+    const rawEntity = String(params.get("entity_type") || "clinic").trim().toLowerCase();
     return {
       source: params.get("source"),
       planId: params.get("plan_id"),
       billingCycle: params.get("billing_cycle") || "monthly",
+      entityType: (rawEntity === "hospital" ? "hospital" : "clinic") as "clinic" | "hospital",
       tab: params.get("tab"),
     };
   }, [location.search]);
+  const isHospitalSignup = pricingSource.entityType === "hospital";
   const isPlanSignup =
     pricingSource.source === "pricing" && Boolean(pricingSource.planId);
   const initialTab: AuthTab =
@@ -125,9 +132,9 @@ export function useSignupPage() {
 
   const validateRegistration = () => {
     const nextErrors: RegistrationErrors = {
-      clinic_name: validateRequiredField(registrationForm.clinic_name, "Clinic name is required"),
+      clinic_name: validateRequiredField(registrationForm.clinic_name, `${isHospitalSignup ? "Hospital" : "Clinic"} name is required`),
       clinic_phone:
-        validateRequiredField(registrationForm.clinic_phone, "Clinic phone is required") ||
+        validateRequiredField(registrationForm.clinic_phone, `${isHospitalSignup ? "Hospital" : "Clinic"} phone is required`) ||
         (!isTenDigitPhone(registrationForm.clinic_phone)
           ? TEN_DIGIT_PHONE_MESSAGE
           : ""),
@@ -202,6 +209,11 @@ export function useSignupPage() {
       )?.id;
       const clinicResult = await registerClinic({
         plan_id: Number(pricingSource.planId),
+        entity_type: pricingSource.entityType,
+        facility_category: registrationForm.facility_category?.trim() || null,
+        registration_number: isHospitalSignup ? registrationForm.registration_number?.trim() || null : null,
+        accreditation_number: isHospitalSignup ? registrationForm.accreditation_number?.trim() || null : null,
+        bed_capacity: isHospitalSignup && registrationForm.bed_capacity?.trim() ? Math.max(0, Math.floor(Number(registrationForm.bed_capacity))) : 0,
         clinic_name: registrationForm.clinic_name,
         clinic_phone: registrationForm.clinic_phone,
         clinic_email: registrationForm.clinic_email.trim() || null,
@@ -336,6 +348,8 @@ export function useSignupPage() {
     isDoctor,
     isLoading,
     isPlanSignup,
+    isHospitalSignup,
+    entityType: pricingSource.entityType,
     staffForm,
     patientForm,
     registrationForm,

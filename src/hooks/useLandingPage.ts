@@ -35,6 +35,7 @@ export function useLandingPage() {
   const { isAuthenticated, token, user } = useAuth();
   const [apiPlans, setApiPlans] = useState<SubscriptionPlanApi[]>([]);
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [pricingEntityTab, setPricingEntityTab] = useState<"clinic" | "hospital">("clinic");
   const [menuOpen, setMenuOpen] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -365,9 +366,17 @@ export function useLandingPage() {
   const pricingCards = useMemo<PricingCard[]>(() => {
     const prettifyFeature = (value: string) => value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
     if (!apiPlans.length) {
+      if (pricingEntityTab === "hospital") {
+        return [
+          { planId: 7, name: "Hospital Starter", targetEntity: "hospital", maxBeds: 30, monthlyPrice: "Rs 4,999", yearlyPrice: "Rs 49,990", monthlyPeriod: "/month", yearlyPeriod: "/year", summary: "Single hospital setup with OPD, IPD foundations, and billing.", featured: false, features: ["Up to 30 Beds", "Up to 30 Staff Users", "OPD, Lab & Pharmacy", "Role-based HIS Access"], isPaid: true },
+          { planId: 8, name: "Hospital Pro", targetEntity: "hospital", maxBeds: 100, monthlyPrice: "Rs 11,999", yearlyPrice: "Rs 1,19,990", monthlyPeriod: "/month", yearlyPeriod: "/year", summary: "Full multispecialty hospital workflows for growing teams.", featured: true, features: ["Up to 100 Beds", "Up to 100 Staff Users", "Nursing, Rounds & Radiology", "Billing, Refunds & Insurance"], isPaid: true },
+          { planId: 9, name: "Hospital Enterprise", targetEntity: "hospital", maxBeds: 500, monthlyPrice: "Rs 24,999", yearlyPrice: "Rs 2,49,990", monthlyPeriod: "/month", yearlyPeriod: "/year", summary: "Multi-branch hospital chains with centralized control.", featured: false, features: ["Up to 5 Branches", "Up to 500 Beds", "Unlimited Staff Users", "OT, Analytics & API Ready"], isPaid: true },
+        ];
+      }
       return fallbackPricingPlans.map((plan, index) => ({
         planId: index + 1,
         name: plan.name,
+        targetEntity: "clinic",
         summary: plan.summary,
         featured: plan.featured,
         features: plan.features,
@@ -378,23 +387,46 @@ export function useLandingPage() {
         isPaid: !plan.price.toLowerCase().includes("free"),
       }));
     }
-    return apiPlans.map((plan) => ({
-      planId: plan.id,
-      name: plan.plan_name,
-      monthlyPrice: Number(plan.price_monthly) > 0 ? `Rs ${Number(plan.price_monthly).toLocaleString("en-IN")}` : "Free",
-      yearlyPrice: Number(plan.price_yearly) > 0 ? `Rs ${Number(plan.price_yearly).toLocaleString("en-IN")}` : Number(plan.price_monthly) > 0 ? `Rs ${Number(plan.price_monthly).toLocaleString("en-IN")}` : "Free",
-      monthlyPeriod: Number(plan.price_monthly) > 0 ? "/month" : "",
-      yearlyPeriod: Number(plan.price_yearly) > 0 ? "/year" : Number(plan.price_monthly) > 0 ? "/month" : "",
-      summary: plan.plan_type === "multi" ? "For multi-clinic teams needing centralized operations and scale." : "For single clinics launching and growing with structured workflows.",
-      featured: plan.plan_name.toLowerCase() === "professional",
-      features: (plan.features || []).filter((feature) => Number(feature.is_enabled) === 1 && feature.object_name).map((feature) => prettifyFeature(String(feature.object_name))).slice(0, 6),
-      isPaid: Number(plan.price_monthly) > 0,
-    }));
-  }, [apiPlans]);
+    const filteredPlans = apiPlans.filter((plan) => (plan.target_entity || "clinic") === pricingEntityTab);
+    return filteredPlans.map((plan) => {
+      const isHosp = (plan.target_entity || "clinic") === "hospital";
+      const enabledFeatures = (plan.features || [])
+        .filter((feature) => Number(feature.is_enabled) === 1 && feature.object_name)
+        .map((feature) => prettifyFeature(String(feature.object_name)));
+      const hospitalHighlights = isHosp
+        ? [
+            Number(plan.max_beds) > 0 ? `Up to ${plan.max_beds} Beds` : "Flexible Bed Capacity",
+            plan.max_staff ? `Up to ${plan.max_staff} Staff Users` : "Unlimited Staff Users",
+            plan.plan_type === "multi" ? `Up to ${plan.max_clinics || 5} Branches` : "Single Hospital Workspace",
+            ...enabledFeatures,
+          ].slice(0, 6)
+        : enabledFeatures.slice(0, 6);
+      return {
+        planId: plan.id,
+        name: isHosp && plan.plan_name.toLowerCase() === "free" ? `Free (${plan.plan_type === "multi" ? "Multi-Branch" : "Single"})` : !isHosp && plan.plan_name.toLowerCase() === "free" ? `Free (${plan.plan_type === "multi" ? "Multi-Clinic" : "Single"})` : plan.plan_name,
+        targetEntity: isHosp ? "hospital" : "clinic",
+        maxBeds: plan.max_beds ?? 0,
+        monthlyPrice: Number(plan.price_monthly) > 0 ? `Rs ${Number(plan.price_monthly).toLocaleString("en-IN")}` : "Free",
+        yearlyPrice: Number(plan.price_yearly) > 0 ? `Rs ${Number(plan.price_yearly).toLocaleString("en-IN")}` : Number(plan.price_monthly) > 0 ? `Rs ${Number(plan.price_monthly).toLocaleString("en-IN")}` : "Free",
+        monthlyPeriod: Number(plan.price_monthly) > 0 ? "/month" : "",
+        yearlyPeriod: Number(plan.price_yearly) > 0 ? "/year" : Number(plan.price_monthly) > 0 ? "/month" : "",
+        summary: isHosp
+          ? plan.plan_type === "multi"
+            ? "For multi-branch hospital networks with centralized HIS operations."
+            : "For hospitals managing OPD, IPD foundations, diagnostics, and billing."
+          : plan.plan_type === "multi"
+            ? "For multi-clinic teams needing centralized operations and scale."
+            : "For single clinics launching and growing with structured workflows.",
+        featured: plan.plan_name.toLowerCase() === "professional" || plan.plan_name.toLowerCase() === "hospital pro",
+        features: hospitalHighlights,
+        isPaid: Number(plan.price_monthly) > 0,
+      };
+    });
+  }, [apiPlans, pricingEntityTab]);
 
   const handleChoosePlan = async (plan: PricingCard) => {
     if (!isAuthenticated) {
-      const search = new URLSearchParams({ plan_id: String(plan.planId), billing_cycle: billingCycle, source: "pricing" });
+      const search = new URLSearchParams({ plan_id: String(plan.planId), billing_cycle: billingCycle, source: "pricing", entity_type: plan.targetEntity || "clinic" });
       return navigate(`/signup?${search.toString()}`);
     }
     if (!plan.isPaid) return activatePlan(plan.planId);
@@ -651,6 +683,8 @@ export function useLandingPage() {
     activatingPlanId,
     selectedPlan,
     paymentConfirmOpen,
+    pricingEntityTab,
+    setPricingEntityTab,
     pricingCards,
     pricingPosition,
     pricingTotalPositions,
@@ -719,7 +753,8 @@ export function useLandingPage() {
     handleSoloDoctorRegistration: () => navigate("/register/solo-doctor"),
     handlePatientRegistration: () => navigate("/register/patient"),
     handleLabRegistration: () => navigate("/register/lab"),
-    handlePlanRegistration: () => scrollToSection("pricing"),
+    handleHospitalRegistration: () => { setPricingEntityTab("hospital"); scrollToSection("pricing"); },
+    handlePlanRegistration: () => { setPricingEntityTab("clinic"); scrollToSection("pricing"); },
     handlePrimaryAction: () => navigate(isAuthenticated ? "/dashboard" : "/login"),
     handleChoosePlan,
     handleConfirmPaidPlan: () => selectedPlan && activatePlan(selectedPlan.planId),

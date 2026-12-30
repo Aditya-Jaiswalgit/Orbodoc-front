@@ -119,6 +119,10 @@ export default function PatientsPage() {
             patientActions.setPrescriptionDialogOpen(true);
           }}
           onStatusChange={patientActions.handleStatusChange}
+          onReferPatient={(patient) => {
+            patientActions.setSelectedPatient(patient);
+            patientActions.setReferDialogOpen(true);
+          }}
           onLimitChange={patientList.handleLimitChange}
           onPageChange={patientList.handlePageChange}
         />
@@ -133,6 +137,7 @@ export default function PatientsPage() {
         consultationDialogOpen={patientActions.consultationDialogOpen}
         prescriptionDialogOpen={patientActions.prescriptionDialogOpen}
         labReportsDialogOpen={patientActions.labReportsDialogOpen}
+        referDialogOpen={patientActions.referDialogOpen}
         selectedPatient={patientActions.selectedPatient}
         editPatient={patientActions.editPatient}
         billingSummary={patientActions.billingSummary}
@@ -145,6 +150,7 @@ export default function PatientsPage() {
         onConsultationDialogOpenChange={patientActions.setConsultationDialogOpen}
         onPrescriptionDialogOpenChange={patientActions.setPrescriptionDialogOpen}
         onLabReportsDialogOpenChange={patientActions.setLabReportsDialogOpen}
+        onReferDialogOpenChange={patientActions.setReferDialogOpen}
         onSubmitPatient={patientActions.handleAddPatient}
         onEditPatient={patientActions.handleEditPatient}
         onConfirmDelete={patientActions.confirmDelete}

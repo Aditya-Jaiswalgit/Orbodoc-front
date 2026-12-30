@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { getRoleDisplayName } from "@/features/navigation/roleNavigation";
+import { isHospitalEntity } from "@/utils/facilityHelper";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +8,7 @@ type SidebarBrandProps = {
   clinicLogoPreviewUrl: string;
   clinicName: string;
   displayTitle: string;
+  entityType?: string | null;
   normalizedRole: string;
   onClose: () => void;
   onLogoError: () => void;
@@ -18,12 +20,18 @@ export function SidebarBrand({
   clinicLogoPreviewUrl,
   clinicName,
   displayTitle,
+  entityType,
   normalizedRole,
   onClose,
   onLogoError,
   onToggle,
   sidebarExpanded = true,
 }: SidebarBrandProps) {
+  const roleLabel =
+    normalizedRole === "clinic_admin" && isHospitalEntity(entityType)
+      ? "Hospital Admin"
+      : getRoleDisplayName(normalizedRole);
+
   return (
     <div
       className={cn(
@@ -58,10 +66,10 @@ export function SidebarBrand({
 
           <div className={cn("min-w-0 flex-1", !sidebarExpanded && "hidden")}>
           <h1 className="whitespace-normal break-words text-[15px] font-bold leading-snug text-sidebar-foreground" title={displayTitle}>
-            {displayTitle || (normalizedRole === "super_admin" ? "Clinic Management" : clinicName)}
+            {displayTitle || (normalizedRole === "super_admin" ? "Facility Management" : clinicName)}
           </h1>
           <p className="truncate text-xs text-sidebar-foreground/60">
-            {getRoleDisplayName(normalizedRole)}
+            {roleLabel}
           </p>
         </div>
       </div>

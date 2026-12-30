@@ -45,7 +45,14 @@ export const PatientDesktopTable = ({
       <TableBody>
         {patients.map((patient) => (
           <TableRow key={patient.id}>
-            {columnVisibility.patientCode && <TableCell className="font-medium">{patient.patientCode}</TableCell>}
+            {columnVisibility.patientCode && (
+              <TableCell className="font-medium">
+                <div>{patient.patientCode}</div>
+                {patient.uhid && (
+                  <div className="text-[11px] font-normal text-teal-700">{patient.uhid}</div>
+                )}
+              </TableCell>
+            )}
             {columnVisibility.fullName && <TableCell>{patient.firstName}</TableCell>}
             {columnVisibility.email && <TableCell>{patient.email}</TableCell>}
             {columnVisibility.phone && <TableCell>{patient.phone}</TableCell>}

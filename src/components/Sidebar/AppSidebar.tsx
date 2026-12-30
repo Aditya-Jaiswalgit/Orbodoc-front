@@ -10,11 +10,13 @@ import { useSidebarNavigation } from "@/components/layout/sidebar/useSidebarNavi
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissionContext } from "@/features/permissions/PermissionContext";
 import { useSidebarToggle } from "@/hooks/useSidebarToggle";
+import { getFacilityLabels } from "@/utils/facilityHelper";
 
 function SidebarContent({
   clinicLogoPreviewUrl,
   clinicName,
   displayTitle,
+  entityType,
   expandedGroups,
   isActive,
   isGroupActive,
@@ -31,6 +33,7 @@ function SidebarContent({
   clinicLogoPreviewUrl: string;
   clinicName: string;
   displayTitle: string;
+  entityType?: string | null;
   onClose: () => void;
   onLogout: () => void;
   onLogoError: () => void;
@@ -44,6 +47,7 @@ function SidebarContent({
         clinicLogoPreviewUrl={clinicLogoPreviewUrl}
         clinicName={clinicName}
         displayTitle={displayTitle}
+        entityType={entityType}
         normalizedRole={normalizedRole}
         onClose={onClose}
         onLogoError={onLogoError}
@@ -114,6 +118,22 @@ export function AppSidebar() {
   }, [activeClinic, activeClinicId, assignedClinics, normalizedUser]);
 
   const navigation = useSidebarNavigation(role, permissions, activeEntityType);
+  const facilityLabels = useMemo(
+    () => getFacilityLabels(activeEntityType, navigation.normalizedRole),
+    [activeEntityType, navigation.normalizedRole],
+  );
+  const localizedMenuSections = useMemo(
+    () =>
+      navigation.menuSections.map((section) => ({
+        ...section,
+        items: section.items.map((item) =>
+          item.label === "Clinic Management"
+            ? { ...item, label: facilityLabels.management }
+            : item,
+        ),
+      })),
+    [facilityLabels.management, navigation.menuSections],
+  );
   const branding = useClinicBranding({
     activeClinic:
       (activeClinic as {
@@ -138,7 +158,7 @@ export function AppSidebar() {
       ).trim();
     }
     if (navigation.normalizedRole === "super_admin") {
-      return "Clinic Management";
+      return "Facility Management";
     }
     if (navigation.normalizedRole === "doctor") {
       return String(
@@ -177,7 +197,9 @@ export function AppSidebar() {
           {...navigation}
           clinicLogoPreviewUrl={sidebarLogo}
           clinicName={branding.clinicName}
+          menuSections={localizedMenuSections}
           displayTitle={displayTitle}
+          entityType={activeEntityType}
           onClose={closeSidebar}
           onLogoError={() => branding.setClinicLogoPreviewUrl("")}
           onLogout={handleLogout}
@@ -197,7 +219,9 @@ export function AppSidebar() {
           {...navigation}
           clinicLogoPreviewUrl={sidebarLogo}
           clinicName={branding.clinicName}
+          menuSections={localizedMenuSections}
           displayTitle={displayTitle}
+          entityType={activeEntityType}
           onClose={closeSidebar}
           onLogoError={() => branding.setClinicLogoPreviewUrl("")}
           onLogout={handleLogout}

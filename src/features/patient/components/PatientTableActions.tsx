@@ -7,9 +7,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarPlus, Edit, Eye, FileText, History, MoreVertical, Stethoscope } from "lucide-react";
+import { CalendarPlus, Edit, Eye, FileText, History, MoreVertical, Share2, Stethoscope } from "lucide-react";
 import type { PatientForTable } from "@/features/patient/types";
 import { useAuth } from "@/contexts/AuthContext";
+import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 
 export interface PatientActionHandlers {
   onView: (patient: PatientForTable) => void;
@@ -18,6 +19,7 @@ export interface PatientActionHandlers {
   onMedicalHistory: (patient: PatientForTable) => void;
   onConsultation: (patient: PatientForTable) => void;
   onPrescription: (patient: PatientForTable) => void;
+  onReferPatient: (patient: PatientForTable) => void;
 }
 
 interface PatientTableActionsProps extends PatientActionHandlers {
@@ -31,17 +33,25 @@ const actions = [
   ["Consultation", Stethoscope, "onConsultation"],
   ["Prescription", FileText, "onPrescription"],
   ["Medical History", History, "onMedicalHistory"],
+  ["Refer Patient", Share2, "onReferPatient"],
 ] as const;
 
 export const PatientTableActions = ({ patient, ...handlers }: PatientTableActionsProps) => {
   const { role } = useAuth();
+  const referralAccess = useObjectPermission("referrals");
   const isPatient = String(role || "")
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, "_") === "patient";
-  const visibleActions = isPatient
-    ? actions.filter(([, , handlerName]) => handlerName !== "onBookAppointment")
-    : actions;
+  const visibleActions = actions.filter(([, , handlerName]) => {
+    if (isPatient) {
+      return handlerName !== "onBookAppointment" && handlerName !== "onReferPatient";
+    }
+    if (handlerName === "onReferPatient") {
+      return referralAccess.canAdd;
+    }
+    return true;
+  });
 
   return (
     <DropdownMenu modal={false}>

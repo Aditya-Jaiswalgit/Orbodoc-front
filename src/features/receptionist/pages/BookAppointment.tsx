@@ -4,6 +4,14 @@ import { API_ROOT } from "@/config/api";
 import { DEFAULT_PAGE_SIZE } from "@/config/pagination";
 import { useAuth as useAuthContext } from "@/contexts/AuthContext";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { ReferPatientDialog, type ReferPatientTarget } from "@/components/patients/ReferPatientDialog";
+import { PatientDocumentsCard } from "@/components/patients/PatientDocumentsCard";
+import { UploadPatientDocumentDialog } from "@/components/patients/UploadPatientDocumentDialog";
+import { RescheduleAppointmentDialog, type RescheduleTarget } from "@/components/appointments/RescheduleAppointmentDialog";
+import { OpdConsultationDialog, type ConsultationPrefillPayload } from "@/components/opd/OpdConsultationDialog";
+import { InlineVitalsAndClinicalPanel, type InlineClinicalFields } from "@/components/opd/InlineVitalsAndClinicalPanel";
+import { opdConsultationService, type PatientVitals } from "@/services/api/opdConsultationService";
+import { opdQueueService } from "@/services/api/opdQueueService";
 import { toast } from "@/hooks/use-toast";
 import { useObjectPermission } from "@/features/permissions/useObjectPermission";
 import { format, isValid, parse } from "date-fns";
@@ -42,6 +50,9 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
@@ -109,6 +120,23 @@ export default function BookAppointment() {
   const appointmentAccess = useObjectPermission("appointments");
   const prescriptionAccess = useObjectPermission("prescriptions");
   const patientAccess = useObjectPermission("patients");
+  const documentAccess = useObjectPermission("patient_documents");
+  const referralAccess = useObjectPermission("referrals");
+  const opdQueueAccess = useObjectPermission("opd_queue");
+  const opdConsultationAccess = useObjectPermission("opd_consultation");
+  const [consultOpen, setConsultOpen] = useState(false);
+  const [consultApptId, setConsultApptId] = useState<string | null>(null);
+  const emptyInlineVitals: PatientVitals = {
+    bp_systolic: "", bp_diastolic: "", pulse_rate: "", temperature: "",
+    spo2: "", respiratory_rate: "", height_cm: "", weight_kg: "", notes: "",
+  };
+  const emptyInlineClinical: InlineClinicalFields = {
+    medical_history_notes: "", clinical_examination: "", treatment_plan: "",
+    doctor_notes: "", follow_up_advice: "",
+  };
+  const [inlineVitals, setInlineVitals] = useState<PatientVitals>(emptyInlineVitals);
+  const [inlineClinical, setInlineClinical] = useState<InlineClinicalFields>(emptyInlineClinical);
+  const [inlineVitalsRecordedBy, setInlineVitalsRecordedBy] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
   const [addingPatient, setAddingPatient] = useState(false);
@@ -371,6 +399,57 @@ export default function BookAppointment() {
   >(null);
   const [selectedAppointmentId, setSelectedAppointmentId] =
     useState<string>("");
+
+  React.useEffect(() => {
+    if (!prescriptionModalOpen || !selectedAppointmentId || !opdConsultationAccess.canView) {
+      if (!prescriptionModalOpen) {
+        setInlineVitals({
+          bp_systolic: "", bp_diastolic: "", pulse_rate: "", temperature: "",
+          spo2: "", respiratory_rate: "", height_cm: "", weight_kg: "", notes: "",
+        });
+        setInlineClinical({
+          medical_history_notes: "", clinical_examination: "", treatment_plan: "",
+          doctor_notes: "", follow_up_advice: "",
+        });
+        setInlineVitalsRecordedBy(null);
+      }
+      return;
+    }
+    let active = true;
+    opdConsultationService
+      .getByAppointment(selectedAppointmentId)
+      .then((bundle) => {
+        if (!active || !bundle) return;
+        const v = bundle.vitals;
+        setInlineVitals({
+          bp_systolic: v?.bp_systolic ?? "",
+          bp_diastolic: v?.bp_diastolic ?? "",
+          pulse_rate: v?.pulse_rate ?? "",
+          temperature: v?.temperature ?? "",
+          spo2: v?.spo2 ?? "",
+          respiratory_rate: v?.respiratory_rate ?? "",
+          height_cm: v?.height_cm ?? "",
+          weight_kg: v?.weight_kg ?? "",
+          notes: v?.notes ?? "",
+        });
+        setInlineVitalsRecordedBy(v?.recorded_by_name || null);
+        const c = bundle.consultation;
+        setInlineClinical({
+          medical_history_notes: c?.medical_history_notes || "",
+          clinical_examination: c?.clinical_examination || "",
+          treatment_plan: c?.treatment_plan || "",
+          doctor_notes: c?.doctor_notes || "",
+          follow_up_advice: c?.follow_up_advice || "",
+        });
+      })
+      .catch(() => {
+        // non-blocking when module disabled or offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [opdConsultationAccess.canView, prescriptionModalOpen, selectedAppointmentId]);
+
   const [prescriptionLoading, setPrescriptionLoading] = useState(false);
   const [prescriptionData, setPrescriptionData] = useState<Prescription>({
     clinic_id: parseInt(effectiveClinicId) || 1,
@@ -451,7 +530,10 @@ export default function BookAppointment() {
     appointmentAccess.canDelete ||
     prescriptionAccess.canAdd ||
     prescriptionAccess.canEdit ||
-    prescriptionAccess.canView;
+    prescriptionAccess.canView ||
+    documentAccess.canAdd ||
+    documentAccess.canView ||
+    referralAccess.canAdd;
 
   useEffect(() => {
     if (!isLoading && token) {
@@ -1322,7 +1404,10 @@ export default function BookAppointment() {
     setSelectedLabTests([]);
   };
 
-  const openAddPrescription = async (appointmentId: string) => {
+  const openAddPrescription = async (
+    appointmentId: string,
+    prefill?: ConsultationPrefillPayload,
+  ) => {
     const listAppointment = appointments.find(
       (item) => String(item.id) === String(appointmentId),
     );
@@ -1359,10 +1444,11 @@ export default function BookAppointment() {
       appointment_id: appointmentId,
       patient_id: appointment.patient_id || "",
       doctor_id: appointment.doctor_id || "",
-      symptoms: String(appointment.reason || "").trim(),
-      diagnosis: "",
-      advice: "",
-      follow_up_days: null,
+      symptoms: String(prefill?.symptoms ?? appointment.reason ?? "").trim(),
+      diagnosis: String(prefill?.diagnosis ?? "").trim(),
+      advice: String(prefill?.advice ?? "").trim(),
+      follow_up_days:
+        prefill?.follow_up_days !== undefined ? prefill.follow_up_days : null,
       items: [],
     });
     setMedicineInput({
@@ -1885,6 +1971,48 @@ export default function BookAppointment() {
         }
       }
 
+      if (
+        appointmentIdToComplete &&
+        opdConsultationAccess.canView &&
+        (opdConsultationAccess.canAdd || opdConsultationAccess.canEdit)
+      ) {
+        const hasVitals = Object.values(inlineVitals).some(
+          (val) => val !== undefined && val !== null && String(val).trim() !== "",
+        );
+        const hasClinical = Object.values(inlineClinical).some(
+          (val) => val !== undefined && val !== null && String(val).trim() !== "",
+        );
+        if (hasVitals || hasClinical) {
+          try {
+            const followUpDate =
+              prescriptionData.follow_up_days !== null &&
+              prescriptionData.follow_up_days !== undefined &&
+              Number.isFinite(Number(prescriptionData.follow_up_days))
+                ? new Date(
+                    Date.now() + Number(prescriptionData.follow_up_days) * 86400000,
+                  )
+                    .toISOString()
+                    .slice(0, 10)
+                : null;
+            await opdConsultationService.saveConsultation(appointmentIdToComplete, {
+              chief_complaints: prescriptionData.symptoms || "",
+              diagnosis: prescriptionData.diagnosis || "",
+              medical_history_notes: inlineClinical.medical_history_notes || "",
+              clinical_examination: inlineClinical.clinical_examination || "",
+              treatment_plan:
+                inlineClinical.treatment_plan || prescriptionData.advice || "",
+              doctor_notes: inlineClinical.doctor_notes || "",
+              follow_up_date: followUpDate,
+              follow_up_advice: inlineClinical.follow_up_advice || "",
+              status: "completed",
+              vitals: hasVitals ? inlineVitals : undefined,
+            });
+          } catch (consultErr) {
+            console.warn("Inline vitals/consultation save warning:", consultErr);
+          }
+        }
+      }
+
       if (appointmentIdToComplete) {
         try {
           const statusResponse = await fetch(
@@ -2372,6 +2500,127 @@ export default function BookAppointment() {
           ? `From ${formatDisplayDate(appointmentDateFrom)}`
           : `Up to ${formatDisplayDate(appointmentDateTo)}`
       : "";
+  const [referDialogOpen, setReferDialogOpen] = React.useState(false);
+  const [referTarget, setReferTarget] = React.useState<ReferPatientTarget | null>(null);
+  const [attachDocOpen, setAttachDocOpen] = React.useState(false);
+  const [attachDocTarget, setAttachDocTarget] = React.useState<{
+    patientId: number | string;
+    patientName: string;
+    appointmentId: number | string;
+    clinicName?: string;
+    doctorName?: string;
+    date?: string;
+  } | null>(null);
+
+  const [viewDocsOpen, setViewDocsOpen] = useState(false);
+  const [docsRefreshKey, setDocsRefreshKey] = useState(0);
+  const [viewDocsTarget, setViewDocsTarget] = useState<{
+    patientId: string | number;
+    patientName: string;
+    appointmentId: string | number;
+    clinicName?: string;
+    doctorName?: string;
+    date?: string;
+  } | null>(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleTarget | null>(null);
+
+  const openReschedule = (appointment: Appointment) => {
+    setRescheduleTarget({
+      id: appointment.id,
+      clinic_id: appointment.clinic_id,
+      doctor_id: appointment.doctor_id,
+      patient_name: cleanDisplayName(appointment.patient_name) || "Patient",
+      doctor_name: cleanDisplayName(appointment.doctor_name) || "Doctor",
+      appointment_date: appointment.appointment_date,
+      appointment_time: appointment.appointment_time,
+      consultation_mode: appointment.consultation_mode,
+    });
+    setRescheduleOpen(true);
+  };
+
+  const handleCheckIn = async (appointment: Appointment) => {
+    try {
+      const res = await opdQueueService.checkIn(appointment.id);
+      toast({
+        title: `Checked In — Token ${res.token_label}`,
+        description: `${cleanDisplayName(appointment.patient_name) || "Patient"} added to OPD waiting queue.`,
+      });
+      void fetchAppointments();
+    } catch (err) {
+      toast({
+        title: "Check-in failed",
+        description: err instanceof Error ? err.message : "Unable to check in",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const openConsultation = (appointment: Appointment) => {
+    setConsultApptId(String(appointment.id));
+    setConsultOpen(true);
+  };
+
+  const openViewDocuments = (appointment: Appointment) => {
+    if (!appointment.patient_id) {
+      toast({
+        title: "Patient missing",
+        description: "Unable to find patient ID for this appointment.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setViewDocsTarget({
+      patientId: appointment.patient_id,
+      patientName: cleanDisplayName(appointment.patient_name) || "Patient",
+      appointmentId: appointment.id,
+      clinicName: appointment.clinic_name || "",
+      doctorName: appointment.doctor_name ? `Dr. ${String(appointment.doctor_name).replace(/^dr\.?\s*/i, "")}` : "",
+      date: appointment.appointment_date ? String(appointment.appointment_date).slice(0, 10) : "",
+    });
+    setDocsRefreshKey((k) => k + 1);
+    setViewDocsOpen(true);
+  };
+
+  const openAttachDocument = (appointment: Appointment) => {
+    if (!appointment.patient_id) {
+      toast({
+        title: "Patient missing",
+        description: "Unable to find patient ID for this appointment.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setAttachDocTarget({
+      patientId: appointment.patient_id,
+      patientName: cleanDisplayName(appointment.patient_name) || "Patient",
+      appointmentId: appointment.id,
+      clinicName: appointment.clinic_name || "",
+      doctorName: appointment.doctor_name ? `Dr. ${String(appointment.doctor_name).replace(/^dr\.?\s*/i, "")}` : "",
+      date: appointment.appointment_date ? String(appointment.appointment_date).slice(0, 10) : "",
+    });
+    setAttachDocOpen(true);
+  };
+
+  const openReferWithPrescription = (prescriptionId: string, appointment: Appointment) => {
+    const targetPatientId = appointment.patient_id;
+    if (!targetPatientId) {
+      toast({
+        title: "Patient missing",
+        description: "Unable to find patient ID for this appointment.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setReferTarget({
+      id: targetPatientId,
+      name: cleanDisplayName(appointment.patient_name) || "Patient",
+      appointmentId: appointment.id,
+      prescriptionId,
+    });
+    setReferDialogOpen(true);
+  };
+
   const handleAppointmentFilterDateChange = (value: Date | undefined) => {
     setAppointmentFilterDate(value);
     setAppointmentDateFrom("");
@@ -2381,10 +2630,95 @@ export default function BookAppointment() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <AppointmentsSection appointmentAccess={appointmentAccess} prescriptionAccess={prescriptionAccess} clinicOptions={clinicOptions} appointmentClinicFilter={appointmentClinicFilter} setAppointmentClinicFilter={handleAppointmentClinicFilterChange} selectedClinicId={selectedClinicId} setSelectedClinicId={setSelectedClinicId} currentRole={currentRole} fetchAppointments={fetchAppointments} appointmentsLoading={appointmentsLoading} visibleColumns={visibleColumns} toggleColumnVisibility={toggleColumnVisibility} appointmentSearch={appointmentSearch} setAppointmentSearch={setAppointmentSearch} appointmentStatusFilter={appointmentStatusFilter} setAppointmentStatusFilter={setAppointmentStatusFilter} appointmentDoctorFilter={appointmentDoctorFilter} setAppointmentDoctorFilter={setAppointmentDoctorFilter} doctors={doctors} appointmentFilterDate={appointmentFilterDate} appointmentDateRangeLabel={appointmentDateRangeLabel} setAppointmentFilterDate={handleAppointmentFilterDateChange} appointments={appointments} prescriptionByAppointment={prescriptionByAppointment} canManageAppointmentActions={canManageAppointmentActions} markAppointmentCompleted={markAppointmentCompleted} cancelAppointment={cancelAppointment} openAddPrescription={openAddPrescription} openAppointmentCall={openAppointmentCall} fetchPrescriptionByAppointment={fetchPrescriptionByAppointment} printPrescription={printPrescription} downloadPrescriptionPDF={downloadPrescriptionPDF} sharePrescriptionOnWhatsApp={sharePrescriptionOnWhatsApp} sharePrescriptionByEmail={sharePrescriptionByEmail} pagination={pagination} pageSize={pageSize} handlePageSizeChange={handlePageSizeChange} handlePageChange={handlePageChange} totalPages={totalPages} startItem={startItem} endItem={endItem} />
+        <AppointmentsSection appointmentAccess={appointmentAccess} prescriptionAccess={prescriptionAccess} documentAccess={documentAccess} referralAccess={referralAccess} clinicOptions={clinicOptions} appointmentClinicFilter={appointmentClinicFilter} setAppointmentClinicFilter={handleAppointmentClinicFilterChange} selectedClinicId={selectedClinicId} setSelectedClinicId={setSelectedClinicId} currentRole={currentRole} fetchAppointments={fetchAppointments} appointmentsLoading={appointmentsLoading} visibleColumns={visibleColumns} toggleColumnVisibility={toggleColumnVisibility} appointmentSearch={appointmentSearch} setAppointmentSearch={setAppointmentSearch} appointmentStatusFilter={appointmentStatusFilter} setAppointmentStatusFilter={setAppointmentStatusFilter} appointmentDoctorFilter={appointmentDoctorFilter} setAppointmentDoctorFilter={setAppointmentDoctorFilter} doctors={doctors} appointmentFilterDate={appointmentFilterDate} appointmentDateRangeLabel={appointmentDateRangeLabel} setAppointmentFilterDate={handleAppointmentFilterDateChange} appointments={appointments} prescriptionByAppointment={prescriptionByAppointment} canManageAppointmentActions={canManageAppointmentActions} markAppointmentCompleted={markAppointmentCompleted} cancelAppointment={cancelAppointment} openAddPrescription={openAddPrescription} openAppointmentCall={openAppointmentCall} fetchPrescriptionByAppointment={fetchPrescriptionByAppointment} printPrescription={printPrescription} downloadPrescriptionPDF={downloadPrescriptionPDF} sharePrescriptionOnWhatsApp={sharePrescriptionOnWhatsApp} sharePrescriptionByEmail={sharePrescriptionByEmail} openReferWithPrescription={openReferWithPrescription} openAttachDocument={openAttachDocument} openViewDocuments={openViewDocuments} openReschedule={openReschedule} handleCheckIn={handleCheckIn} opdQueueAccess={opdQueueAccess} openConsultation={openConsultation} opdConsultationAccess={opdConsultationAccess} pagination={pagination} pageSize={pageSize} handlePageSizeChange={handlePageSizeChange} handlePageChange={handlePageChange} totalPages={totalPages} startItem={startItem} endItem={endItem} />
 
-        <PrescriptionDialog prescriptionModalOpen={prescriptionModalOpen} setPrescriptionModalOpen={setPrescriptionModalOpen} editingPrescriptionId={editingPrescriptionId} selectedAppointment={selectedAppointment} prescriptionData={prescriptionData} setPrescriptionData={setPrescriptionData} addMedicineRow={addMedicineRow} editingMedicineRow={editingMedicineRow} setEditingMedicineRow={setEditingMedicineRow} removeMedicineItem={removeMedicineItem} medicineSuggestRow={medicineSuggestRow} setMedicineSuggestRow={setMedicineSuggestRow} updateMedicineItemField={updateMedicineItemField} medicineCatalog={medicineCatalog} getMedicineSuggestions={getMedicineSuggestions} computeAutoQty={computeAutoQty} selectedLabTests={selectedLabTests} showLabTestForm={showLabTestForm} setShowLabTestForm={setShowLabTestForm} editingLabTestIndex={editingLabTestIndex} labTestInputName={labTestInputName} setLabTestInputName={setLabTestInputName} filteredLabTestCatalog={filteredLabTestCatalog} cancelLabTestForm={cancelLabTestForm} addLabTestDraft={addLabTestDraft} openEditLabTestDraft={openEditLabTestDraft} removeLabTestDraft={removeLabTestDraft} submitPrescription={submitPrescription} prescriptionLoading={prescriptionLoading} patientPhotoFile={patientPhotoFile} setPatientPhotoFile={setPatientPhotoFile} />
+        <PrescriptionDialog prescriptionModalOpen={prescriptionModalOpen} setPrescriptionModalOpen={setPrescriptionModalOpen} editingPrescriptionId={editingPrescriptionId} selectedAppointment={selectedAppointment} prescriptionData={prescriptionData} setPrescriptionData={setPrescriptionData} addMedicineRow={addMedicineRow} editingMedicineRow={editingMedicineRow} setEditingMedicineRow={setEditingMedicineRow} removeMedicineItem={removeMedicineItem} medicineSuggestRow={medicineSuggestRow} setMedicineSuggestRow={setMedicineSuggestRow} updateMedicineItemField={updateMedicineItemField} medicineCatalog={medicineCatalog} getMedicineSuggestions={getMedicineSuggestions} computeAutoQty={computeAutoQty} selectedLabTests={selectedLabTests} showLabTestForm={showLabTestForm} setShowLabTestForm={setShowLabTestForm} editingLabTestIndex={editingLabTestIndex} labTestInputName={labTestInputName} setLabTestInputName={setLabTestInputName} filteredLabTestCatalog={filteredLabTestCatalog} cancelLabTestForm={cancelLabTestForm} addLabTestDraft={addLabTestDraft} openEditLabTestDraft={openEditLabTestDraft} removeLabTestDraft={removeLabTestDraft} submitPrescription={submitPrescription} prescriptionLoading={prescriptionLoading} patientPhotoFile={patientPhotoFile} setPatientPhotoFile={setPatientPhotoFile} clinicalSlot={opdConsultationAccess.canView ? (<InlineVitalsAndClinicalPanel vitals={inlineVitals} onVitalsChange={setInlineVitals} clinical={inlineClinical} onClinicalChange={setInlineClinical} recordedByName={inlineVitalsRecordedBy} canEditVitals={opdConsultationAccess.canAdd || opdConsultationAccess.canEdit} canEditClinical={opdConsultationAccess.canAdd || opdConsultationAccess.canEdit} />) : null} />
         <BillingDialog billModalOpen={billModalOpen} setBillModalOpen={setBillModalOpen} existingBillId={existingBillId} billAppointment={billAppointment} billLoading={billLoading} billData={billData} setBillData={setBillData} billItemInput={billItemInput} handleBillItemChange={handleBillItemChange} addBillItem={addBillItem} removeBillItem={removeBillItem} recalcBillTotals={recalcBillTotals} submitBill={submitBill} />
+        <ReferPatientDialog open={referDialogOpen} onOpenChange={setReferDialogOpen} patient={referTarget} />
+        <RescheduleAppointmentDialog
+          open={rescheduleOpen}
+          onOpenChange={setRescheduleOpen}
+          appointment={rescheduleTarget}
+          onRescheduled={() => void fetchAppointments()}
+        />
+        <OpdConsultationDialog
+          open={consultOpen}
+          onOpenChange={setConsultOpen}
+          appointmentId={consultApptId}
+          onSaved={() => void fetchAppointments()}
+          onOpenPrescription={(apptId, prefill) => {
+            const existingRxId = prescriptionByAppointment[apptId];
+            if (existingRxId) {
+              void fetchPrescriptionByAppointment(apptId);
+            } else {
+              void openAddPrescription(apptId, prefill);
+            }
+          }}
+          onOpenDocuments={(appt) => {
+            setViewDocsTarget({
+              patientId: String(appt.patient_id),
+              patientName: cleanDisplayName(appt.patient_name) || "Patient",
+              appointmentId: String(appt.id),
+              clinicName: appt.clinic_name || "",
+              doctorName: appt.doctor_name
+                ? `Dr. ${String(appt.doctor_name).replace(/^dr\.?\s*/i, "")}`
+                : "",
+              date: appt.appointment_date
+                ? String(appt.appointment_date).slice(0, 10)
+                : "",
+            });
+            setDocsRefreshKey((k) => k + 1);
+            setViewDocsOpen(true);
+          }}
+        />
+        <UploadPatientDocumentDialog
+          open={attachDocOpen}
+          onOpenChange={setAttachDocOpen}
+          patientId={attachDocTarget?.patientId ?? null}
+          patientName={attachDocTarget?.patientName}
+          defaultAppointmentId={attachDocTarget?.appointmentId ?? null}
+          defaultCategory="prescription"
+          defaultClinicName={attachDocTarget?.clinicName}
+          defaultDoctorName={attachDocTarget?.doctorName}
+          defaultDate={attachDocTarget?.date}
+          onUploaded={() => {
+            if (attachDocTarget) {
+              setViewDocsTarget(attachDocTarget);
+              setDocsRefreshKey((k) => k + 1);
+              setViewDocsOpen(true);
+            }
+          }}
+        />
+        <Dialog open={viewDocsOpen} onOpenChange={setViewDocsOpen}>
+          <DialogContent className="flex max-h-[88dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl p-0 [&>button]:right-4 [&>button]:top-4 [&>button]:text-white [&>button]:opacity-100">
+            <DialogHeader className="shrink-0 bg-slate-950 px-5 py-4 text-white">
+              <DialogTitle className="text-base font-bold text-white sm:text-lg">
+                Appointment Documents — {viewDocsTarget?.patientName || "Patient"}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-300">
+                {[viewDocsTarget?.date, viewDocsTarget?.doctorName, viewDocsTarget?.clinicName]
+                  .filter(Boolean)
+                  .join(" · ") || "Uploaded paper prescriptions & reports for this appointment"}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-6">
+              {viewDocsTarget ? (
+                <PatientDocumentsCard
+                  patientId={viewDocsTarget.patientId}
+                  patientName={viewDocsTarget.patientName}
+                  appointmentId={viewDocsTarget.appointmentId}
+                  defaultClinicName={viewDocsTarget.clinicName}
+                  defaultDoctorName={viewDocsTarget.doctorName}
+                  defaultDate={viewDocsTarget.date}
+                  defaultCategory="prescription"
+                  refreshKey={docsRefreshKey}
+                  title="Uploaded Documents"
+                  compact
+                />
+              ) : null}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );

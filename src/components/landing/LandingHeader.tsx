@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, FlaskConical, Menu, Sparkles, Stethoscope, UserRound, Video, WalletCards, X } from "lucide-react";
+import { Building2, ChevronDown, FlaskConical, Menu, Sparkles, Stethoscope, UserRound, Video, WalletCards, X } from "lucide-react";
 import { navItems } from "@/constants/landing";
 import { SidebarDrawer } from "@/components/Sidebar/SidebarDrawer";
 
@@ -89,6 +89,9 @@ function LandingMenuPill({
   onScroll: (target: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const servicesTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const servicesMenuRef = useRef<HTMLDivElement | null>(null);
+  const servicesWrapperRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Partial<Record<NavTarget, HTMLButtonElement | null>>>({});
   const [activeTarget, setActiveTarget] = useState<NavTarget>(navItems[0].target);
   const [hoveredTarget, setHoveredTarget] = useState<NavTarget | null>(null);
@@ -96,6 +99,99 @@ function LandingMenuPill({
   const [indicator, setIndicator] = useState({ left: 4, width: 72 });
   const manualSelectionRef = useRef<NavTarget | null>(null);
   const manualSelectionReleaseRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const openedByHoverRef = useRef(false);
+  const servicesMenuId = "landing-desktop-services-menu";
+  const servicesTriggerId = "landing-desktop-services-trigger";
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseServices = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setServicesOpen(false);
+      setHoveredTarget(null);
+      openedByHoverRef.current = false;
+      closeTimerRef.current = null;
+    }, 180);
+  }, [clearCloseTimer]);
+
+  const closeServicesNow = useCallback(() => {
+    clearCloseTimer();
+    setServicesOpen(false);
+    openedByHoverRef.current = false;
+  }, [clearCloseTimer]);
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+
+  useEffect(() => {
+    if (!servicesOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!servicesWrapperRef.current?.contains(event.target as Node)) {
+        closeServicesNow();
+        setHoveredTarget(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeServicesNow();
+        setHoveredTarget(null);
+        servicesTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [closeServicesNow, servicesOpen]);
+
+  const handleServicesKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      clearCloseTimer();
+      openedByHoverRef.current = false;
+      setServicesOpen(true);
+      setHoveredTarget("video-consultation");
+      window.requestAnimationFrame(() => {
+        const buttons = Array.from(
+          servicesMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+        );
+        if (!buttons.length) return;
+        (event.key === "ArrowUp" ? buttons[buttons.length - 1] : buttons[0]).focus();
+      });
+    }
+  };
+
+  const handleMenuItemKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const buttons = Array.from(
+      servicesMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    );
+    if (!buttons.length) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      buttons[(index + 1) % buttons.length].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      buttons[(index - 1 + buttons.length) % buttons.length].focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      buttons[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      buttons[buttons.length - 1].focus();
+    } else if (event.key === "Tab") {
+      closeServicesNow();
+      setHoveredTarget(null);
+    }
+  };
 
   const currentTarget = hoveredTarget ?? activeTarget;
 
@@ -176,7 +272,7 @@ function LandingMenuPill({
   }, []);
 
   const handleItemClick = (target: NavTarget) => {
-    setServicesOpen(false);
+    closeServicesNow();
     setActiveTarget(target);
     manualSelectionRef.current = target;
 
@@ -196,10 +292,8 @@ function LandingMenuPill({
     <nav
       ref={containerRef}
       className="landing-desktop-nav relative hidden rounded-full bg-white p-1 shadow-[0_0_0_1px_rgba(0,0,0,0.06)] xl:flex"
-      onMouseLeave={() => {
-        setHoveredTarget(null);
-        setServicesOpen(false);
-      }}
+      onMouseEnter={clearCloseTimer}
+      onMouseLeave={scheduleCloseServices}
     >
       <div
         aria-hidden="true"
@@ -224,7 +318,7 @@ function LandingMenuPill({
               type="button"
               onClick={() => handleItemClick(item.target)}
               onMouseEnter={() => {
-                setServicesOpen(false);
+                closeServicesNow();
                 setHoveredTarget(item.target);
               }}
               onFocus={() => setHoveredTarget(item.target)}
@@ -246,23 +340,50 @@ function LandingMenuPill({
           );
         })}
 
-        <div className="relative">
+        <div
+          ref={servicesWrapperRef}
+          className="relative"
+          onMouseEnter={() => {
+            clearCloseTimer();
+            if (!servicesOpen) {
+              openedByHoverRef.current = true;
+              setServicesOpen(true);
+            }
+            setHoveredTarget("video-consultation");
+          }}
+          onMouseLeave={scheduleCloseServices}
+        >
           <button
+            id={servicesTriggerId}
             ref={(node) => {
+              servicesTriggerRef.current = node;
               itemRefs.current["video-consultation"] = node;
               itemRefs.current["symptom-search"] = node;
             }}
             type="button"
             onClick={() => {
+              clearCloseTimer();
+              if (servicesOpen && openedByHoverRef.current) {
+                openedByHoverRef.current = false;
+                setHoveredTarget("video-consultation");
+                return;
+              }
+              openedByHoverRef.current = false;
               setServicesOpen((open) => !open);
               setHoveredTarget("video-consultation");
             }}
-            onMouseEnter={() => {
-              setServicesOpen(true);
-              setHoveredTarget("video-consultation");
-            }}
+            onKeyDown={handleServicesKeyDown}
             onFocus={() => setHoveredTarget("video-consultation")}
+            onBlur={() => {
+              window.requestAnimationFrame(() => {
+                if (!servicesWrapperRef.current?.contains(document.activeElement)) {
+                  closeServicesNow();
+                  setHoveredTarget(null);
+                }
+              });
+            }}
             aria-expanded={servicesOpen}
+            aria-controls={servicesMenuId}
             aria-haspopup="menu"
             aria-current={isServiceTarget(activeTarget) ? "page" : undefined}
             className={`group relative z-10 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f6e56]/30 ${
@@ -278,36 +399,42 @@ function LandingMenuPill({
             />
             <span className="whitespace-nowrap">Services</span>
             <ChevronDown
-              className={`h-4 w-4 transition-transform ${servicesOpen ? "rotate-180" : ""}`}
+              className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${servicesOpen ? "rotate-180" : ""}`}
             />
           </button>
 
           {servicesOpen ? (
-            <div
-              role="menu"
-              className="absolute left-1/2 top-[calc(100%+12px)] z-50 w-64 -translate-x-1/2 rounded-2xl border border-[#d7ebe7] bg-white p-2 shadow-[0_20px_55px_-25px_rgba(15,118,110,0.45)]"
-            >
-              {serviceNavItems.map((item) => {
-                const Icon = navIconByTarget[item.target];
-                return (
-                  <button
-                    key={item.target}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setServicesOpen(false);
-                      setHoveredTarget(null);
-                      handleItemClick(item.target);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-[#29424b] transition hover:bg-[#eef9f7] hover:text-[#0f766e]"
-                  >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eef9f7] text-[#0f766e]">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+            <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2.5">
+              <div
+                id={servicesMenuId}
+                ref={servicesMenuRef}
+                role="menu"
+                aria-labelledby={servicesTriggerId}
+                className="w-max min-w-[14rem] max-w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-[#d7ebe7] bg-white p-2 shadow-[0_20px_55px_-25px_rgba(15,118,110,0.45)] transition-all duration-150 motion-reduce:transition-none"
+              >
+                {serviceNavItems.map((item, index) => {
+                  const Icon = navIconByTarget[item.target];
+                  return (
+                    <button
+                      key={item.target}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeServicesNow();
+                        setHoveredTarget(null);
+                        handleItemClick(item.target);
+                      }}
+                      onKeyDown={(event) => handleMenuItemKeyDown(event, index)}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#29424b] transition hover:bg-[#eef9f7] hover:text-[#0f766e] focus-visible:bg-[#eef9f7] focus-visible:text-[#0f766e] focus-visible:outline-none"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eef9f7] text-[#0f766e]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="whitespace-nowrap">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
         </div>
@@ -325,7 +452,7 @@ function LandingMenuPill({
               type="button"
               onClick={() => handleItemClick(item.target)}
               onMouseEnter={() => {
-                setServicesOpen(false);
+                closeServicesNow();
                 setHoveredTarget(item.target);
               }}
               onFocus={() => setHoveredTarget(item.target)}
@@ -357,6 +484,7 @@ export function LandingHeader({
   onDoctorRegister,
   onPatientRegister,
   onLabRegister,
+  onHospitalRegister,
   onPlanSelect,
   onPrimaryAction,
 }: {
@@ -372,14 +500,34 @@ export function LandingHeader({
   onDoctorRegister: () => void;
   onPatientRegister: () => void;
   onLabRegister: () => void;
+  onHospitalRegister?: () => void;
   onPlanSelect: () => void;
   onPrimaryAction: () => void;
 }) {
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
+  const joinWrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!menuOpen) setMobileServicesOpen(false);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!joinOpen || menuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!joinWrapperRef.current?.contains(event.target as Node)) {
+        onCloseJoin();
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseJoin();
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [joinOpen, menuOpen, onCloseJoin]);
 
   return (
     <>
@@ -392,12 +540,13 @@ export function LandingHeader({
           <div className="landing-desktop-actions hidden items-center gap-3 xl:flex">
             {!isAuthenticated && (
               <>
-                <div className="relative">
+                <div ref={joinWrapperRef} className="relative">
                   <button
                     type="button"
-                  onClick={onToggleJoin}
+                    aria-expanded={joinOpen}
+                    onClick={onToggleJoin}
                     className="landing-header-cta group inline-flex items-center justify-center gap-2 rounded-2xl border border-[#cfe3e0] bg-white px-5 py-3 text-sm font-bold text-[#17313a]"
-                >
+                  >
                     <span className="landing-header-cta-icon relative z-10" aria-hidden="true">
                       <Sparkles className="h-4 w-4" />
                     </span>
@@ -406,9 +555,11 @@ export function LandingHeader({
                     <span aria-hidden="true" className="landing-header-cta-sheen" />
                   </button>
                   {joinOpen ? (
-                    <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[280px] rounded-3xl border border-[#d7ebe7] bg-white p-3 shadow-[0_24px_70px_-30px_rgba(15,118,110,0.45)]">
+                    <div className="absolute right-0 top-full z-50 pt-2.5">
+                    <div className="w-max min-w-[16rem] max-w-[min(20rem,calc(100vw-2rem))] rounded-3xl border border-[#d7ebe7] bg-white p-3 shadow-[0_24px_70px_-30px_rgba(15,118,110,0.45)]">
                       {[
-                        ["Buy a Plan", WalletCards, onPlanSelect],
+                        ["Buy Plan for Clinic", WalletCards, onPlanSelect],
+                        ["Buy Plan for Hospital", Building2, onHospitalRegister || onPlanSelect],
                         ["Register as Doctor", Stethoscope, onDoctorRegister],
                         ["Register as Patient", UserRound, onPatientRegister],
                         ["Register as Lab", FlaskConical, onLabRegister],
@@ -432,6 +583,7 @@ export function LandingHeader({
                           </button>
                         );
                       })}
+                    </div>
                     </div>
                   ) : null}
                 </div>
@@ -587,7 +739,8 @@ export function LandingHeader({
               {joinOpen ? (
                 <div id="landing-join-submenu" className="landing-sidebar-join-submenu space-y-2 rounded-2xl border border-[#dce9e7] bg-[#f6fbfb] p-2">
                   {[
-                    ["Buy a Plan", onPlanSelect, WalletCards],
+                    ["Buy Plan for Clinic", onPlanSelect, WalletCards],
+                    ["Buy Plan for Hospital", onHospitalRegister || onPlanSelect, Building2],
                     ["Register as Doctor", onDoctorRegister, Stethoscope],
                     ["Register as Patient", onPatientRegister, UserRound],
                     ["Register as Lab", onLabRegister, FlaskConical],

@@ -14,6 +14,8 @@ export interface AppointmentFormData {
   appointmentDate: Date;
   appointmentTime: string;
   consultationMode: ConsultationMode;
+  consultationTypeId?: number | null;
+  durationMinutes?: number;
   reason: string;
   notes: string;
   patientPhotoFile?: File | null;

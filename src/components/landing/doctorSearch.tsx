@@ -55,6 +55,133 @@ export function SearchableDropdown({ value, options, placeholder, searchPlacehol
   );
 }
 
+export function MultiSearchableDropdown({
+  values,
+  options,
+  placeholder = "All departments",
+  searchPlaceholder = "Search...",
+  icon: Icon,
+  onChange,
+}: {
+  values: string[];
+  options: SearchableOption[];
+  placeholder?: string;
+  searchPlaceholder?: string;
+  icon: typeof MapPin;
+  onChange: (values: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedOptions = options.filter((o) => values.includes(o.value));
+
+  const toggle = (val: string) => {
+    onChange(values.includes(val) ? values.filter((v) => v !== val) : [...values, val]);
+  };
+
+  const triggerLabel =
+    selectedOptions.length === 0
+      ? placeholder
+      : selectedOptions.length === 1
+        ? selectedOptions[0].label
+        : `${selectedOptions.length} selected`;
+
+  return (
+    <div className="space-y-1.5">
+      <Popover open={open} onOpenChange={setOpen}>
+        <div className="relative flex h-11 min-w-0 w-full items-center rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-teal-300">
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-expanded={open}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-left text-sm text-slate-800"
+            >
+              <Icon className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className={`min-w-0 flex-1 truncate ${selectedOptions.length === 0 ? "text-slate-500" : "font-medium text-slate-800"}`}>
+                {triggerLabel}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+          </PopoverTrigger>
+          {selectedOptions.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear selection"
+              onClick={() => onChange([])}
+              className="mr-1.5 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <PopoverContent align="start" sideOffset={6} collisionPadding={12} className="w-[var(--radix-popover-trigger-width)] min-w-[240px] max-w-[calc(100vw-24px)] p-0">
+          <Command>
+            <CommandInput placeholder={searchPlaceholder} />
+            {selectedOptions.length > 0 && (
+              <div className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-[11px] text-slate-500">
+                <span>{selectedOptions.length} selected</span>
+                <button
+                  type="button"
+                  onClick={() => onChange([])}
+                  className="font-medium text-teal-700 hover:underline"
+                >
+                  All departments
+                </button>
+              </div>
+            )}
+            <CommandList className="max-h-[220px] overscroll-contain overflow-y-auto">
+              <CommandEmpty>No matching option found.</CommandEmpty>
+              <CommandGroup>
+                {options.map((option) => {
+                  const isChecked = values.includes(option.value);
+                  return (
+                    <CommandItem
+                      key={option.value}
+                      value={`${option.label} ${option.value}`}
+                      onSelect={() => toggle(option.value)}
+                      className="cursor-pointer py-2"
+                    >
+                      <span
+                        className={`mr-2 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                          isChecked
+                            ? "border-teal-600 bg-teal-600 text-white"
+                            : "border-slate-300 bg-white"
+                        }`}
+                      >
+                        {isChecked && <Check className="h-3 w-3" />}
+                      </span>
+                      <span className="truncate">{option.label}</span>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+
+      {selectedOptions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedOptions.map((option) => (
+            <span
+              key={option.value}
+              className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-800"
+            >
+              {option.label}
+              <button
+                type="button"
+                onClick={() => toggle(option.value)}
+                className="rounded-full p-0.5 text-teal-600 hover:bg-teal-100 hover:text-teal-900"
+                aria-label={`Remove ${option.label}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export type LandingDoctor = {
   id: string;
   clinicId: string;

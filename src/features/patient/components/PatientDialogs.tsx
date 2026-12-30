@@ -6,6 +6,7 @@ import { LabReportsDialog } from "@/components/patients/LabReportsDialog";
 import { MedicalHistoryDialog } from "@/components/patients/MedicalHistoryDialog";
 import { PatientDetailsDialog } from "@/components/patients/PatientDetailsDialog";
 import { PrescriptionDialog } from "@/components/patients/PrescriptionDialog";
+import { ReferPatientDialog } from "@/components/patients/ReferPatientDialog";
 import type { MedicalHistory } from "@/types/patient";
 import type { PatientForTable, PatientSummary } from "@/features/patient/types";
 import { normalizeGenderValue } from "@/features/patient/utils";
@@ -20,6 +21,7 @@ interface PatientDialogsProps {
   consultationDialogOpen: boolean;
   prescriptionDialogOpen: boolean;
   labReportsDialogOpen: boolean;
+  referDialogOpen: boolean;
   selectedPatient: PatientForTable | null;
   editPatient: PatientForTable | null;
   billingSummary: PatientSummary | null;
@@ -32,6 +34,7 @@ interface PatientDialogsProps {
   onConsultationDialogOpenChange: (open: boolean) => void;
   onPrescriptionDialogOpenChange: (open: boolean) => void;
   onLabReportsDialogOpenChange: (open: boolean) => void;
+  onReferDialogOpenChange: (open: boolean) => void;
   onSubmitPatient: (data: PatientFormValues) => Promise<void>;
   onEditPatient: (patient: PatientForTable) => void;
   onConfirmDelete: () => Promise<void>;
@@ -67,6 +70,7 @@ export const PatientDialogs = ({
   consultationDialogOpen,
   prescriptionDialogOpen,
   labReportsDialogOpen,
+  referDialogOpen,
   selectedPatient,
   editPatient,
   billingSummary,
@@ -79,6 +83,7 @@ export const PatientDialogs = ({
   onConsultationDialogOpenChange,
   onPrescriptionDialogOpenChange,
   onLabReportsDialogOpenChange,
+  onReferDialogOpenChange,
   onSubmitPatient,
   onEditPatient,
   onConfirmDelete,
@@ -94,5 +99,18 @@ export const PatientDialogs = ({
     <ConsultationDialog open={consultationDialogOpen} onOpenChange={onConsultationDialogOpenChange} patient={selectedPatient} />
     <PrescriptionDialog open={prescriptionDialogOpen} onOpenChange={onPrescriptionDialogOpenChange} patient={selectedPatient} />
     <LabReportsDialog open={labReportsDialogOpen} onOpenChange={onLabReportsDialogOpenChange} patient={selectedPatient} />
+    <ReferPatientDialog
+      open={referDialogOpen}
+      onOpenChange={onReferDialogOpenChange}
+      patient={
+        selectedPatient
+          ? {
+              id: selectedPatient.id,
+              name: selectedPatient.firstName,
+              patientCode: selectedPatient.patientCode,
+            }
+          : null
+      }
+    />
   </>
 );

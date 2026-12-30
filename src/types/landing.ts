@@ -7,6 +7,11 @@ export type SubscriptionPlanApi = {
   id: number;
   plan_name: string;
   plan_type: "single" | "multi";
+  target_entity?: "clinic" | "hospital";
+  max_clinics?: number | null;
+  max_staff?: number | null;
+  max_patients?: number | null;
+  max_beds?: number | null;
   price_monthly: number;
   price_yearly: number;
   features?: SubscriptionFeature[];
@@ -31,6 +36,8 @@ export type ActivatedSubscription = {
 export type PricingCard = {
   planId: number;
   name: string;
+  targetEntity?: "clinic" | "hospital";
+  maxBeds?: number | null;
   monthlyPrice: string;
   yearlyPrice: string;
   monthlyPeriod: string;

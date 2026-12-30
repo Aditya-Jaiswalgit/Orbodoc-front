@@ -149,6 +149,7 @@ export default function Index() {
         onDoctorRegister={page.handleSoloDoctorRegistration}
         onPatientRegister={page.handlePatientRegistration}
         onLabRegister={page.handleLabRegistration}
+        onHospitalRegister={page.handleHospitalRegistration}
         onPlanSelect={page.handlePlanRegistration}
         onPrimaryAction={() => page.handlePrimaryAction()}
       />
@@ -156,6 +157,8 @@ export default function Index() {
       <RegisteredProvidersSection />
       <LandingPricing
         billingCycle={page.billingCycle}
+        pricingEntityTab={page.pricingEntityTab}
+        onPricingEntityTabChange={page.setPricingEntityTab}
         pricingCards={page.pricingCards}
         activatingPlanId={page.activatingPlanId}
         pricingPosition={page.pricingPosition}

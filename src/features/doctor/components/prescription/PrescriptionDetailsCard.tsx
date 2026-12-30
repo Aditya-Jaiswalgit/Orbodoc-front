@@ -5,6 +5,7 @@ import {
   MessageCircle,
   FileText,
   Printer,
+  Share2,
   Trash2,
 } from "lucide-react";
 
@@ -16,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PrescriptionDetail } from "@/features/doctor/types/prescription";
 import { InlineLoadingState } from "@/components/loading/BrandedLoaders";
+import { ReferPatientDialog } from "@/components/patients/ReferPatientDialog";
+import { useState } from "react";
 
 type PrescriptionDetailsCardProps = {
   detailLoading: boolean;
@@ -54,7 +57,9 @@ export function PrescriptionDetailsCard({
   whatsAppMessage,
   whatsappLoading,
 }: PrescriptionDetailsCardProps) {
+  const [referOpen, setReferOpen] = useState(false);
   return (
+    <>
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-lg">Prescription Details</CardTitle>
@@ -183,10 +188,37 @@ export function PrescriptionDetailsCard({
                 )}
                 Send on WhatsApp
               </Button>
+              {selectedPrescription?.patient_id ? (
+                <Button
+                  type="button"
+                  permissionIgnore
+                  variant="outline"
+                  onClick={() => setReferOpen(true)}
+                  className="w-full gap-2 border-teal-200 bg-teal-50/60 text-teal-700 hover:bg-teal-100"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Refer Patient with Rx #{selectedPrescription.id}
+                </Button>
+              ) : null}
             </div>
           </>
         )}
       </CardContent>
     </Card>
+    <ReferPatientDialog
+      open={referOpen}
+      onOpenChange={setReferOpen}
+      patient={
+        selectedPrescription?.patient_id
+          ? {
+              id: selectedPrescription.patient_id,
+              name: selectedPrescription.patient_name,
+              appointmentId: selectedPrescription.appointment_id || null,
+              prescriptionId: selectedPrescription.id,
+            }
+          : null
+      }
+    />
+    </>
   );
 }

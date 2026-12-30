@@ -11,6 +11,7 @@ interface PatientTableProps {
   onMedicalHistory: (patient: PatientForTable) => void;
   onConsultation: (patient: PatientForTable) => void;
   onPrescription: (patient: PatientForTable) => void;
+  onReferPatient: (patient: PatientForTable) => void;
   onStatusChange: (patient: PatientForTable, newStatus: "Active" | "Inactive") => void;
   columnVisibility: PatientColumnVisibility;
 }
@@ -31,10 +32,11 @@ export function PatientTable({
   onMedicalHistory,
   onConsultation,
   onPrescription,
+  onReferPatient,
   onStatusChange,
   columnVisibility,
 }: PatientTableProps) {
-  const actions = { onView, onEdit, onBookAppointment, onMedicalHistory, onConsultation, onPrescription };
+  const actions = { onView, onEdit, onBookAppointment, onMedicalHistory, onConsultation, onPrescription, onReferPatient };
 
   return (
     <>

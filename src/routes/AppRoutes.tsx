@@ -8,6 +8,8 @@ import ContactPage from "@/pages/Contact";
 import Dashboard from "@/pages/Dashboard";
 import RolePermissions from "@/features/admin/pages/RolePermissionsPage";
 import AdminNotificationsPage from "@/features/admin/pages/AdminNotificationsPage";
+import StaffLeaveApprovalsPage from "@/features/admin/pages/StaffLeaveApprovalsPage";
+import OpdQueuePage from "@/features/opd/pages/OpdQueuePage";
 import MedicinesPage from "@/pages/Medicines";
 import LabReports from "@/pages/lab/Reports";
 import LabCatalogPage from "@/pages/lab/Catalog";
@@ -43,6 +45,9 @@ import FeatureDetailPage from "@/pages/FeatureDetailPage";
 import FeaturesPage from "@/pages/Features";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ProviderWalletPage } from "@/features/provider-wallet/pages/ProviderWalletPage";
+import ReferralsPage from "@/features/referrals/pages/ReferralsPage";
+import SharedRecordsViewPage from "@/features/referrals/pages/SharedRecordsViewPage";
+import MasterDataPage from "@/features/admin/pages/MasterDataPage";
 
 const LoadingScreen = () => <AppStartupLoader />;
 
@@ -113,6 +118,7 @@ export const AppRoutes = () => (
     <Route path="/lab-tests" element={<PublicLabTestsPage />} />
     <Route path="/features" element={<FeaturesPage />} />
     <Route path="/features/:featureSlug" element={<FeatureDetailPage />} />
+    <Route path="/shared-records/:token" element={<SharedRecordsViewPage />} />
     <Route path="/login" element={<PublicRoute><SignupPage /></PublicRoute>} />
     <Route path="/plans" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
     <Route path="/register/plan" element={<PublicRoute><PlanSelectPage /></PublicRoute>} />
@@ -135,7 +141,9 @@ export const AppRoutes = () => (
     <Route path="/accountant/dashboard" element={<Navigate to="/dashboard" replace />} />
     <Route path="/doctors" element={<ProtectedRoute><DoctorsPage /></ProtectedRoute>} />
     <Route path="/patients" element={<ProtectedRoute><PatientsPage /></ProtectedRoute>} />
+    <Route path="/referrals" element={<ProtectedRoute><ReferralsPage /></ProtectedRoute>} />
     <Route path="/appointments" element={<ProtectedRoute><BookAppointmentPage /></ProtectedRoute>} />
+    <Route path="/opd-queue" element={<ProtectedRoute><OpdQueuePage /></ProtectedRoute>} />
     <Route path="/book-consultation" element={<ProtectedRoute><PatientConsultationBookingPage /></ProtectedRoute>} />
     <Route path="/book-lab-test" element={<Navigate to="/lab-tests" replace />} />
     <Route path="/video-services" element={<Navigate to="/video-services/calls" replace />} />
@@ -154,6 +162,9 @@ export const AppRoutes = () => (
     <Route path="/admin/user-role-management" element={<Navigate to="/admin/user-role-management/create-user" replace />} />
     <Route path="/admin/user-role-management/create-user" element={<ProtectedRoute><RolePermissions section="user-management" /></ProtectedRoute>} />
     <Route path="/admin/user-role-management/role-permissions" element={<ProtectedRoute><RolePermissions section="roles-permissions" /></ProtectedRoute>} />
+    <Route path="/admin/master-data" element={<ProtectedRoute><MasterDataPage /></ProtectedRoute>} />
+    <Route path="/leaves-attendance" element={<ProtectedRoute><StaffLeaveApprovalsPage /></ProtectedRoute>} />
+    <Route path="/admin/leaves-attendance" element={<Navigate to="/leaves-attendance" replace />} />
     <Route path="/admin/notifications" element={<ProtectedRoute><AdminNotificationsPage /></ProtectedRoute>} />
     <Route path="/admin/subscription-plans" element={<ProtectedRoute><SuperAdminSubscriptionPlansPage /></ProtectedRoute>} />
     <Route path="/admin/pending-doctor-approvals" element={<ProtectedRoute><PendingDoctorApprovalsPage /></ProtectedRoute>} />

@@ -59,8 +59,8 @@ const getLandingLocationLabel = (value: string | null | undefined) => {
 export function LandingHero() {
   const builtFor = [
     {
-      title: "Single & Multi-Clinics",
-      description: "Manage single-clinic and multi-clinic operations from one connected platform.",
+      title: "Clinics & Hospitals",
+      description: "Manage single clinics, multi-branch clinics, and full hospital workflows from one platform.",
       icon: House,
       image: "/images/landing/built-for-clinics.jpg",
       imageAlt: "Doctor standing in a bright modern clinic",
@@ -1254,6 +1254,8 @@ export function LandingSymptomSearch() {
 
 export function LandingPricing({
   billingCycle,
+  pricingEntityTab = "clinic",
+  onPricingEntityTabChange,
   pricingCards,
   activatingPlanId,
   pricingPosition,
@@ -1265,6 +1267,8 @@ export function LandingPricing({
   onDotClick,
 }: {
   billingCycle: "monthly" | "yearly";
+  pricingEntityTab?: "clinic" | "hospital";
+  onPricingEntityTabChange?: (tab: "clinic" | "hospital") => void;
   pricingCards: PricingCard[];
   activatingPlanId: number | null;
   pricingPosition: number;
@@ -1278,11 +1282,11 @@ export function LandingPricing({
   return (
     <section id="pricing" className="landing-pricing-section py-12 sm:py-14 lg:py-16">
       <div className="landing-page-gutter app-wide-container relative">
-        <div className="mx-auto max-w-3xl text-center"><div className="text-xs font-bold uppercase text-[#0f766e] sm:text-sm">Pricing</div><h2 className="mt-4 text-3xl font-extrabold text-[#0f172a] sm:text-4xl lg:text-5xl">Simple pricing for growing clinics and advanced teams</h2></div>
-        <div className="mt-6 flex justify-center"><div className="landing-pricing-toggle inline-flex rounded-full border border-[#cde2de] bg-white p-1">{(["monthly","yearly"] as const).map((cycle) => <button key={cycle} type="button" onClick={() => onBillingCycleChange(cycle)} className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${billingCycle === cycle ? "bg-[#0f766e] text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)]" : "text-[#35505a]"}`}>{cycle === "monthly" ? "Monthly" : "Yearly"}</button>)}</div></div>
+        <div className="mx-auto max-w-3xl text-center"><div className="text-xs font-bold uppercase text-[#0f766e] sm:text-sm">Pricing</div><h2 className="mt-4 text-3xl font-extrabold text-[#0f172a] sm:text-4xl lg:text-5xl">Simple pricing for clinics, hospitals, and growing care teams</h2></div>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{onPricingEntityTabChange ? (<div className="inline-flex rounded-full border border-[#cde2de] bg-white p-1">{([["clinic", "Clinics"], ["hospital", "Hospitals"]] as const).map(([key, label]) => (<button key={key} type="button" onClick={() => onPricingEntityTabChange(key)} className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${pricingEntityTab === key ? (key === "hospital" ? "bg-[#0f172a] text-white shadow-[0_8px_20px_rgba(15,23,42,0.22)]" : "bg-[#0f766e] text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)]") : "text-[#35505a]"}`}>{label}</button>))}</div>) : null}<div className="landing-pricing-toggle inline-flex rounded-full border border-[#cde2de] bg-white p-1">{(["monthly","yearly"] as const).map((cycle) => <button key={cycle} type="button" onClick={() => onBillingCycleChange(cycle)} className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${billingCycle === cycle ? "bg-[#0f766e] text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)]" : "text-[#35505a]"}`}>{cycle === "monthly" ? "Monthly" : "Yearly"}</button>)}</div></div>
         <div ref={pricingScrollRef} onScroll={onScrollSync} className="landing-pricing-track mx-auto mt-7 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-5 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-[320px] sm:max-w-full sm:gap-4 sm:px-0 md:w-[656px] lg:w-[696px] xl:w-[1056px]">
           {pricingCards.map((plan, index) => {
-            const isHighlighted = index === 1 || plan.featured;
+            const isHighlighted = plan.featured || (pricingCards.length >= 2 && index === 1);
             return (
               <article key={`${plan.name}-${index}`} style={{ "--pricing-delay": `${index * 90}ms` } as React.CSSProperties} className={`landing-pricing-card flex w-[calc(100vw-2.75rem)] min-w-[calc(100vw-2.75rem)] max-w-[calc(100vw-2.75rem)] flex-none snap-center flex-col rounded-[22px] border p-4 sm:w-[320px] sm:min-w-[320px] sm:max-w-[320px] sm:snap-start sm:rounded-[24px] sm:p-5 lg:w-[340px] lg:min-w-[340px] lg:max-w-[340px] ${isHighlighted ? "landing-pricing-card--featured border-[#0f766e] bg-[linear-gradient(180deg,#092332_0%,#0f766e_100%)] text-white" : "border-[#dbe8e6] bg-white text-[#0f172a]"}`}>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"><div className={`text-xs font-bold uppercase ${isHighlighted ? "text-white/75" : "text-[#67808b]"}`}>{plan.name}</div>{isHighlighted && <div className="w-fit rounded-full bg-white/14 px-2.5 py-1 text-[10px] font-bold uppercase">Most Popular</div>}</div>

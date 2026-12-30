@@ -93,7 +93,7 @@ export function VisitHistorySection({ history }: { history: HistoryPayload | nul
                 {item.prescription_id ? (
                   <Badge variant="outline" className="w-fit border-teal-200 bg-teal-50/70 px-3 py-1 text-[11px] text-teal-700">
                     <FileText className="mr-1.5 h-3 w-3" />
-                    Prescription #{item.prescription_id}
+                    Prescription
                   </Badge>
                 ) : null}
               </div>
@@ -205,7 +205,7 @@ export function LabReportsSection({
                       </p>
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
                         <span>{formatDateTime(item.created_at)}</span>
-                        <span>Report #{item.report_id ?? "Pending"}</span>
+                        <span>{item.report_id ? "Report Ready" : "Report Pending"}</span>
                       </div>
                     </div>
                   </div>

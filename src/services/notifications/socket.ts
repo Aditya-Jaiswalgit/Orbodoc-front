@@ -31,7 +31,7 @@ export function getNotificationSocket() {
   }
 
   socketRef = io(getSocketUrl(), {
-    transports: ["websocket"],
+    transports: ["websocket", "polling"],
     withCredentials: true,
   });
 
